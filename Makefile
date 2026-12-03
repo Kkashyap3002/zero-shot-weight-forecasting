@@ -1,11 +1,15 @@
 # One command per stage (working agreement #5).
 # RUN defaults to `uv run`; pip users can override:  make test RUN=
-RUN    ?= uv run
-CONFIG ?= configs/base.yaml
+RUN      ?= uv run
+# `data` needs the kaggle CLI, which lives in the optional 'data' dependency group.
+DATA_RUN ?= uv run --group data
+CONFIG   ?= configs/base.yaml
+# m5 | electricity | all   (e.g. `make data DATASET=electricity`)
+DATASET  ?= all
 
 .DEFAULT_GOAL := help
 .PHONY: help setup lock lint format test cov check mlflow-check mlflow-ui \
-        data clean features train evaluate report clean-cache
+        data data-verify data-card clean features train evaluate report clean-cache
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -45,8 +49,14 @@ mlflow-ui:  ## Open the MLflow UI at http://127.0.0.1:5000
 
 # ------------------------------------------------------------------ pipeline stages
 # Stubs fail loudly so nobody mistakes "not built yet" for "ran fine".
-data:  ## [Phase 1] Download / verify raw data
-	@echo "make data: not implemented yet (Phase 1)"; exit 1
+data:  ## [Phase 1] Download raw data (M5 via Kaggle CLI, electricity from UCI) + checksum
+	$(DATA_RUN) python -m forecast_lab.data.download --dataset $(DATASET)
+
+data-verify:  ## [Phase 1] Re-check raw files against data/manifests/*.json (no download)
+	$(RUN) python -m forecast_lab.data.download --dataset $(DATASET) --verify-only
+
+data-card:  ## [Phase 1] Write reports/data_card_*.md|json from the raw files
+	$(RUN) python -m forecast_lab.data.card --dataset $(DATASET)
 
 clean:  ## [Phase 2] Wide->long, validate, write Parquet  (NOTE: data cleaning, not file cleanup)
 	@echo "make clean: not implemented yet (Phase 2)"; exit 1

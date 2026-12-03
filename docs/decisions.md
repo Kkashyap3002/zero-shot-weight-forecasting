@@ -31,3 +31,33 @@ each dependency gets added with a reason.
 **D-006: Stage `make` targets fail until implemented.**
 A stub that exits 0 could make an unbuilt pipeline look like it ran. Note that `make clean` means
 *data cleaning* (per the spec), and cache cleanup is `make clean-cache`.
+
+## Phase 1: Problem framing and data (2026-12-03)
+
+**D-007: Forecasting task = 28 days ahead, daily, per store-item.**
+The business decision: how many units of each item each store should stock for the next four weeks
+(replenishment and safety stock). Daily frequency gives a 7-day season. Under- and over-forecasting
+cost different amounts, which is why Phase 9 adds intervals rather than point forecasts alone.
+
+**D-008: Use `sales_train_evaluation.csv` (d_1..d_1941), not `_validation`.**
+It contains the 28-day validation window, so our rolling backtest folds can use the latest data
+instead of leaving it unused. The competition's hidden final 28 days are not in any file we have.
+
+**D-009: UCI electricity as the debug dataset.**
+370 series, long history, a clear weekly cycle once aggregated to daily, and CC BY 4.0. After daily
+aggregation it has the same shape of problem as M5 (horizon 28, season 7) but runs in seconds.
+
+**D-010: Checksums are trust-on-first-use, manifests committed.**
+I could not fetch the files in the build environment (network allowlist), so no real SHA-256 is
+recorded in the repo yet. The first `make data` on your machine writes the manifests; committing them
+pins your raw data from then on. Dataset facts (row counts, dates) come from `make data-card`, not
+from memory or papers.
+
+**D-011: M5 license left open on purpose.**
+UCI states CC BY 4.0. For M5 only a third-party Zenodo mirror states a license, and the official
+Kaggle rules page could not be read. Record the real terms in `data/README.md` before publishing.
+
+**D-012: Kaggle CLI is an optional dependency group (`data`).**
+Only the download step needs it, and `make data` uses `uv run --group data`. Competition name is
+passed positionally (`kaggle competitions download m5-forecasting-accuracy -p ... --unzip`), as in
+the current Kaggle CLI docs.

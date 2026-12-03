@@ -4,7 +4,7 @@
 > well-tuned LightGBM global model, on which kinds of series, and how well calibrated are the
 > uncertainty intervals?
 
-Status: 🚧 **Phase 0 complete (project setup).** Results, figures and findings will appear here only
+Status: 🚧 **Phase 0 complete; Phase 1 code ready, waiting for the first real data download.** Results, figures and findings will appear here only
 after they've been produced by logged MLflow runs.
 
 ## Roadmap
@@ -12,7 +12,7 @@ after they've been produced by logged MLflow runs.
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Repo, pinned env, lint/test, CI, MLflow tracking | ✅ |
-| 1 | Problem framing, M5 + debug dataset download | ⏳ |
+| 1 | Problem framing, M5 + debug dataset download | 🔶 code + tests done; real download pending |
 | 2 | Wide→long, validation, intermittency stats | |
 | 3 | EDA → modelling decisions | |
 | 4 | Rolling-origin backtest + metrics (before any model) | |
@@ -38,6 +38,8 @@ make check                   # ruff lint + format check + pytest (same as CI)
 make mlflow-check            # log a smoke run to the local MLflow store
 make mlflow-ui               # browse runs at http://127.0.0.1:5000
 ```
+
+Data (Phase 1): follow **`data/README.md`** (Kaggle token setup for WSL2), then `make data`, `make data-card`.
 
 `make help` lists every target. Pipeline stage targets (`data`, `clean`, `features`, `train`,
 `evaluate`, `report`) exit with an error until their phase is built.

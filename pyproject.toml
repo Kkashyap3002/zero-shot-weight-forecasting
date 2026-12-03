@@ -7,7 +7,7 @@ name = "forecast-lab"
 version = "0.1.0"
 description = "Zero-shot TimesFM vs tuned LightGBM vs DLinear on M5, with rolling-origin backtests and conformal intervals."
 readme = "README.md"
-authors = [{ name = "Sujeet Kumar" }]
+authors = [{ name = "Kishan Kashyap" }]
 license = { text = "MIT" }
 # 3.11 is the floor because TimesFM's PyTorch build needs >=3.11.
 # The <3.13 cap keeps the universal lock resolvable for numba-based libs
@@ -27,6 +27,11 @@ dependencies = [
 ]
 
 [dependency-groups]
+# Only needed to download M5 from Kaggle: `uv run --group data ...` (see `make data`).
+# kaggle >=2 requires Python >=3.11, which matches our floor.
+data = [
+    "kaggle>=2.0",
+]
 dev = [
     "ruff==0.16.9",    # keep in sync with .pre-commit-config.yaml rev
     "pytest>=8.3",

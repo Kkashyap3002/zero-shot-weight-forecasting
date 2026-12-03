@@ -48,6 +48,47 @@ class ProjectConfig(_StrictModel):
     tracking: TrackingConfig = TrackingConfig()
 
 
+class M5Config(_StrictModel):
+    """Where M5 comes from and which files we require."""
+
+    kaggle_competition: str = "m5-forecasting-accuracy"
+    raw_subdir: str = "m5"
+    sales_file: str = "sales_train_evaluation.csv"
+    calendar_file: str = "calendar.csv"
+    prices_file: str = "sell_prices.csv"
+
+    @property
+    def required_files(self) -> tuple[str, ...]:
+        """File names that must exist in the raw M5 folder."""
+        return (self.calendar_file, self.sales_file, self.prices_file)
+
+
+class ElectricityConfig(_StrictModel):
+    """UCI ElectricityLoadDiagrams20112014, our fast debug dataset."""
+
+    url: str = "https://archive.ics.uci.edu/static/public/321/electricityloaddiagrams20112014.zip"
+    raw_subdir: str = "electricity"
+    zip_name: str = "electricityloaddiagrams20112014.zip"
+    data_file: str = "LD2011_2014.txt"
+
+
+class ForecastTaskConfig(_StrictModel):
+    """The forecasting problem itself: horizon, frequency and the decision it supports."""
+
+    horizon: int = Field(default=28, gt=0)
+    frequency: str = "D"
+    season_length: int = Field(default=7, gt=0)
+    decision: str = "Per store-item stock to order over the next horizon days."
+
+
+class DataConfig(_StrictModel):
+    """The ``data:`` section of ``configs/data.yaml``."""
+
+    m5: M5Config = M5Config()
+    electricity: ElectricityConfig = ElectricityConfig()
+    task: ForecastTaskConfig = ForecastTaskConfig()
+
+
 def load_yaml(path: str | Path) -> dict[str, Any]:
     """Read a YAML file into a dict (empty file -> empty dict).
 
@@ -104,3 +145,8 @@ def config_hash(config: dict[str, Any] | BaseModel, length: int = 12) -> str:
 def load_project_config(path: str | Path = "configs/base.yaml") -> ProjectConfig:
     """Load and validate the top-level project config."""
     return ProjectConfig.model_validate(load_yaml(path))
+
+
+def load_data_config(path: str | Path = "configs/data.yaml") -> DataConfig:
+    """Load and validate the ``data:`` section of the data config."""
+    return DataConfig.model_validate(load_yaml(path).get("data", {}))

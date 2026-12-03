@@ -19,6 +19,8 @@ data/**
 !data/README.md
 !data/*/
 !data/*/.gitkeep
+# Checksum manifests are tiny and MUST be committed (they pin the exact raw files used).
+!data/manifests/*.json
 
 # MLflow (SQLite backend + local artifacts)
 mlflow.db
@@ -27,6 +29,7 @@ mlruns/
 
 # Secrets (Kaggle token lives in ~/.kaggle, never in the repo)
 kaggle.json
+access_token
 .env
 
 # Notebooks / editors / OS

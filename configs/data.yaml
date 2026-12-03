@@ -1,3 +1,22 @@
-# Phase 1-2: dataset choice, subset strategy, checksums.
-# Keys get decided with you in Phase 1; this stub just reserves the file.
-data: {}
+# Phase 1-2: dataset choice, forecasting task and where files live.
+data:
+  m5:
+    kaggle_competition: m5-forecasting-accuracy
+    raw_subdir: m5                         # -> data/raw/m5/
+    sales_file: sales_train_evaluation.csv # d_1..d_1941, includes the validation window
+    calendar_file: calendar.csv
+    prices_file: sell_prices.csv
+
+  electricity:                             # debug dataset (UCI, CC BY 4.0)
+    url: https://archive.ics.uci.edu/static/public/321/electricityloaddiagrams20112014.zip
+    raw_subdir: electricity                # -> data/raw/electricity/
+    zip_name: electricityloaddiagrams20112014.zip
+    data_file: LD2011_2014.txt
+
+  task:
+    horizon: 28          # days ahead, as in the M5 competition
+    frequency: D         # daily
+    season_length: 7     # weekly cycle
+    decision: >-
+      How many units of each item to stock in each store for the next 28 days
+      (replenishment / safety stock).
