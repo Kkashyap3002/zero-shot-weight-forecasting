@@ -1,0 +1,82 @@
+# Foundation Model vs Gradient Boosting: Probabilistic Demand Forecasting
+
+> **Central question:** Does a zero-shot time series foundation model (Google TimesFM) actually beat a
+> well-tuned LightGBM global model, on which kinds of series, and how well calibrated are the
+> uncertainty intervals?
+
+Status: 🚧 **Phase 0 complete (project setup).** Results, figures and findings will appear here only
+after they've been produced by logged MLflow runs.
+
+## Roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Repo, pinned env, lint/test, CI, MLflow tracking | ✅ |
+| 1 | Problem framing, M5 + debug dataset download | ⏳ |
+| 2 | Wide→long, validation, intermittency stats | |
+| 3 | EDA → modelling decisions | |
+| 4 | Rolling-origin backtest + metrics (before any model) | |
+| 5 | Baselines: naive, seasonal naive, MA, ETS/Theta | |
+| 6 | LightGBM global model (direct vs recursive, Optuna, Tweedie) | |
+| 7 | DLinear | |
+| 8 | TimesFM zero-shot | |
+| 9 | Conformal intervals (split + adaptive) | |
+| 10 | Comparison, significance tests, ablations, business translation | |
+| 11 | Orchestration, Docker, drift monitoring | |
+| 12 | Tests, docs, reproducibility check | |
+
+## Quickstart
+
+Requires [uv](https://docs.astral.sh/uv/getting-started/installation/) and `make`.
+On Windows, use **WSL2** (recommended) or Git Bash with `make` installed.
+
+```bash
+uv python install 3.11       # uv reads .python-version
+make lock                    # first time only: resolve exact versions -> uv.lock (commit it)
+make setup                   # create .venv from uv.lock + install pre-commit hooks
+make check                   # ruff lint + format check + pytest (same as CI)
+make mlflow-check            # log a smoke run to the local MLflow store
+make mlflow-ui               # browse runs at http://127.0.0.1:5000
+```
+
+`make help` lists every target. Pipeline stage targets (`data`, `clean`, `features`, `train`,
+`evaluate`, `report`) exit with an error until their phase is built.
+
+<details><summary>Without uv (plain pip)</summary>
+
+```bash
+python3.11 -m venv .venv && source .venv/bin/activate
+pip install -e . && pip install "ruff==0.16.9" pytest pytest-cov pre-commit
+make check RUN=
+```
+This works, but it isn't locked. Use uv for reproducible runs.
+</details>
+
+## Reproducibility conventions
+
+- **Environment:** `pyproject.toml` declares accepted version ranges; `uv.lock` pins exact versions.
+  CI installs with `uv sync --locked`, so it fails if the lockfile is stale.
+- **Config-driven:** every stage reads YAML from `configs/`. Configs are validated with pydantic
+  (unknown keys are errors) and hashed.
+- **Provenance:** every MLflow run is tagged with `git_commit`, `git_dirty`, `config_hash` and
+  `dataset_version`, and stores its full config as an artifact.
+- **Seeds:** one `seed` in `configs/base.yaml`; code takes explicit `numpy.random.Generator`s.
+- **Tracking backend:** local SQLite (`mlflow.db`) with artifacts in `mlartifacts/`.
+
+## Repository layout
+
+```
+configs/            YAML configs: base, data, features, models, backtest, conformal
+data/               raw/ interim/ processed/  (git-ignored; see data/README.md)
+docs/decisions.md   running log of design decisions and why
+notebooks/          EDA only
+src/forecast_lab/   data, features, validation, models, uncertainty, pipeline, monitoring
+tests/              pytest suite
+docker/             pipeline image (Phase 11)
+reports/            figures, results tables, analysis write-up
+```
+
+## License
+
+Code: MIT. Dataset and model-weight licenses will be recorded in `data/README.md` and
+`docs/decisions.md` as each one is added.

@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.python-version.local
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Data: never commit raw/processed data. Only the READMEs and .gitkeep files.
+data/**
+!data/README.md
+!data/*/
+!data/*/.gitkeep
+
+# MLflow (SQLite backend + local artifacts)
+mlflow.db
+mlartifacts/
+mlruns/
+
+# Secrets (Kaggle token lives in ~/.kaggle, never in the repo)
+kaggle.json
+.env
+
+# Notebooks / editors / OS
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

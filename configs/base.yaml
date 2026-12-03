@@ -1,0 +1,15 @@
+# Shared settings for every stage. Stage configs (data.yaml, backtest.yaml, ...)
+# are layered on top of this with forecast_lab.config.deep_merge.
+name: forecasting-foundation-vs-gbm
+seed: 42
+
+paths:
+  data_raw: data/raw
+  data_interim: data/interim
+  data_processed: data/processed
+  reports: reports
+
+tracking:
+  tracking_uri: sqlite:///mlflow.db   # local SQLite file, no server needed
+  artifact_location: mlartifacts      # run artifacts (plots, configs, models)
+  experiment_name: forecast-lab

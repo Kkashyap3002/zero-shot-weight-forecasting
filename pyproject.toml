@@ -1,0 +1,85 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "forecast-lab"
+version = "0.1.0"
+description = "Zero-shot TimesFM vs tuned LightGBM vs DLinear on M5, with rolling-origin backtests and conformal intervals."
+readme = "README.md"
+authors = [{ name = "Sujeet Kumar" }]
+license = { text = "MIT" }
+# 3.11 is the floor because TimesFM's PyTorch build needs >=3.11.
+# The <3.13 cap keeps the universal lock resolvable for numba-based libs
+# (statsforecast) that historically lag new Python releases. Revisit in Phase 5.
+requires-python = ">=3.11,<3.13"
+
+# Ranges here = what the project ACCEPTS. Exact versions live in uv.lock
+# (what we actually TESTED). Model libraries (lightgbm, statsforecast, torch,
+# timesfm, optuna) are added in their own phases after checking current docs.
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "pyarrow>=17",
+    "pyyaml>=6.0",
+    "pydantic>=2.7",
+    "mlflow>=3.7",     # 3.7+ defaults to the SQLite backend; file store is deprecated
+]
+
+[dependency-groups]
+dev = [
+    "ruff==0.16.9",    # keep in sync with .pre-commit-config.yaml rev
+    "pytest>=8.3",
+    "pytest-cov>=5.0",
+    "pre-commit>=4.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/forecast_lab"]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "UP",       # pyupgrade
+    "B",        # bugbear
+    "SIM",      # simplify
+    "N",        # naming
+    "ANN",      # type annotations (working agreement #8)
+    "D",        # docstrings
+    "NPY",      # numpy-specific (e.g. legacy np.random.seed)
+    "PD",       # pandas-vet
+]
+ignore = [
+    "D100",  # module docstring (package __init__ docstrings are enough)
+    "D104",
+    "D203", "D213",  # pick one docstring style (google-ish)
+    "ANN401",
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "ANN"]
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "slow: long-running test (deselect with -m 'not slow')",
+    "integration: touches MLflow / filesystem / external libs",
+]
+
+[tool.coverage.run]
+source = ["forecast_lab"]
+branch = true

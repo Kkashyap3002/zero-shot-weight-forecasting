@@ -1,0 +1,3 @@
+# Phase 4: rolling-origin (expanding window) backtest.
+# Planned keys: horizon, n_folds, step, min_train_length, validation fold for tuning.
+backtest: {}
