@@ -1,0 +1,17 @@
+{
+  "dataset": "electricity",
+  "first_timestamp": "2011-01-01 00:15:00",
+  "last_timestamp": "2015-01-01 00:00:00",
+  "leading_zero_cells_share": 0.19189354909324108,
+  "median_series_zero_share_after_first_sale": 0.00011648300246691335,
+  "most_common_step": "0 days 00:15:00",
+  "nan_cells": 0,
+  "negative_values": 0,
+  "rows": 140256,
+  "series": 370,
+  "series_never_sold": 0,
+  "series_over_half_zeros_after_first_sale": 5,
+  "series_with_leading_zeros": 212,
+  "zero_share_after_first_sale": 0.011900862013668393,
+  "zero_share_all_cells": 0.20151071245783772
+}
