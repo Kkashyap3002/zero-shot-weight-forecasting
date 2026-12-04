@@ -1,3 +1,13 @@
-# Phase 4: rolling-origin (expanding window) backtest.
-# Planned keys: horizon, n_folds, step, min_train_length, validation fold for tuning.
-backtest: {}
+# Phase 4: how every model is scored. Fixed BEFORE any model exists, so no model choice
+# can shape the test. Layered on top of base.yaml.
+backtest:
+  horizon: 28          # forecast 28 days ahead from each origin
+  n_val_windows: 3     # 3 validation windows before the locked test window
+  step: 28             # origins 28 days apart: windows don't overlap
+  exclude_mmdd: ["12-25"]   # Christmas: stores closed, never scored
+  # M5 uncertainty-track quantiles (median + 50/67/95/99% central intervals)
+  quantiles: [0.005, 0.025, 0.165, 0.25, 0.5, 0.75, 0.835, 0.975, 0.995]
+  # Aggregation levels scored for WRMSSE. [] = total. The 12 M5 levels are the default;
+  # electricity has no hierarchy, so it is scored on the total and each client.
+  levels:
+    electricity: [[], [unique_id]]

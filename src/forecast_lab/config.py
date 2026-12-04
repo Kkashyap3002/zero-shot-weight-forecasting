@@ -186,3 +186,49 @@ def load_project_config(path: str | Path = "configs/base.yaml") -> ProjectConfig
 def load_data_config(path: str | Path = "configs/data.yaml") -> DataConfig:
     """Load and validate the ``data:`` section of the data config."""
     return DataConfig.model_validate(load_yaml(path).get("data", {}))
+
+
+# ---------------------------------------------------------------- Phase 4: backtest
+
+M5_LEVELS: tuple[tuple[str, ...], ...] = (
+    (),  # 1 total
+    ("state_id",),
+    ("store_id",),
+    ("cat_id",),
+    ("dept_id",),
+    ("state_id", "cat_id"),
+    ("state_id", "dept_id"),
+    ("store_id", "cat_id"),
+    ("store_id", "dept_id"),
+    ("item_id",),
+    ("item_id", "state_id"),
+    ("unique_id",),  # 12 item x store
+)
+M5_QUANTILES: tuple[float, ...] = (0.005, 0.025, 0.165, 0.25, 0.5, 0.75, 0.835, 0.975, 0.995)
+
+
+class BacktestConfig(_StrictModel):
+    """How forecasts are scored (Phase 4). Fixed before any model is built.
+
+    Windows are counted back from the last date. The newest window is the locked
+    **test** window, used once at the very end (Phase 10). The ``n_val_windows``
+    before it are **validation** windows for model choice and tuning.
+    """
+
+    horizon: int = Field(default=28, gt=0)
+    n_val_windows: int = Field(default=3, ge=1)
+    step: int = Field(default=28, gt=0)
+    exclude_mmdd: tuple[str, ...] = ("12-25",)  # stores closed: never scored
+    quantiles: tuple[float, ...] = M5_QUANTILES
+    levels: dict[str, tuple[tuple[str, ...], ...]] = Field(default_factory=dict)
+
+    def levels_for(self, dataset: str) -> tuple[tuple[str, ...], ...]:
+        """Aggregation levels for a dataset: from the config, else M5's 12 or total+bottom."""
+        if dataset in self.levels:
+            return self.levels[dataset]
+        return M5_LEVELS if dataset == "m5" else ((), ("unique_id",))
+
+
+def load_backtest_config(path: str | Path = "configs/backtest.yaml") -> BacktestConfig:
+    """Load and validate the ``backtest:`` section of the backtest config."""
+    return BacktestConfig.model_validate(load_yaml(path).get("backtest", {}))

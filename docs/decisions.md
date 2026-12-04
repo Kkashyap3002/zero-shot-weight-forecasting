@@ -105,3 +105,38 @@ real numbers have been reviewed, so no conclusion is assumed in code.
 **D-020: Closure days are detected from units per series on sale, not raw totals.**
 Raw totals are low in early years simply because fewer items had launched.
 
+## Phase 4: Evaluation framework (2026-12-04)
+
+Fixed before any model exists, so no model choice can shape how models are judged.
+
+**D-021: Rolling-origin backtest: 3 validation windows + 1 locked test window, 28 days each.**
+On M5 the test window is 2016-04-25 to 2016-05-22, trained on data up to 2016-04-24. The
+validation windows are the three 28-day blocks before it. Validation windows are for choosing
+and tuning models. The test window is scored once, in Phase 10, after every choice is frozen.
+`step = horizon`, so no day is scored twice.
+
+**D-022: WRMSSE (the M5 accuracy metric) is the headline point metric.**
+Errors are scaled by each series' own day-to-day variation, so zeros don't break it (unlike
+MAPE) and big and small series can be averaged. Series are weighted by dollar sales over the
+last 28 training days and scored at all 12 M5 aggregation levels, which are then averaged.
+Totals and big sellers count most, as they do for a planner. MAE, RMSE and bias are logged as
+diagnostics only.
+
+**D-023: WSPL plus interval coverage and width for uncertainty.**
+The weighted scaled pinball loss is scored on the 9 M5 quantiles at item x store level only,
+because quantiles cannot be summed up the hierarchy. Coverage is reported for every central
+interval (50/67/95/99%) next to its width. Intervals are judged on both: right coverage first,
+then narrowest.
+
+**D-024: Christmas is never scored; series launched inside a window are not scored.**
+Stores are closed on Dec 25 (EDA finding 1). A series with no history at the origin cannot be
+forecast from data. It is counted in the backtest plan instead.
+
+**D-025: Scales and weights come from each window's training part only.**
+`WindowStats` computes them once per window. Every model is then scored against the same
+numbers through `WindowScorer`, which also rejects forecasts that skip or duplicate rows.
+
+**Known limitation.** Phase 2 demand classes use history up to 2016-04-24, which overlaps the
+validation windows. Classes are used only to group results for reporting, never as a model
+input, so this does not leak into forecasts.
+

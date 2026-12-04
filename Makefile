@@ -12,7 +12,7 @@ SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
 
 .DEFAULT_GOAL := help
 .PHONY: help setup lock lint format test cov check mlflow-check mlflow-ui \
-        data data-verify data-card prepare clean eda features train evaluate report clean-cache
+        data data-verify data-card prepare clean eda backtest-plan features train evaluate report clean-cache
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -68,6 +68,10 @@ clean: prepare  ## [Phase 2] Same as `prepare` (data cleaning, not file cleanup)
 
 eda:  ## [Phase 3] EDA report + figures for the prepared M5 subset
 	$(RUN) python -m forecast_lab.eda.m5 $(SUBSET_ARG)
+
+backtest-plan:  ## [Phase 4] Show backtest windows for the prepared data (no model)
+	$(RUN) python -m forecast_lab.evaluation.plan --dataset m5 $(SUBSET_ARG)
+	$(RUN) python -m forecast_lab.evaluation.plan --dataset electricity
 
 features:  ## [Phase 6] Build leakage-safe features
 	@echo "make features: not implemented yet (Phase 6)"; exit 1

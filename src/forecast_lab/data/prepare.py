@@ -419,7 +419,12 @@ def prepare_m5(raw_dir: Path, out_root: Path, cfg: DataConfig) -> PrepareResult:
     launch = _sum_dicts(stats_parts)
     report = {
         "dataset": "m5",
-        "subset": {"tag": cfg.subset.tag, **cfg.subset.model_dump(mode="json")},
+        "subset": {
+            "tag": cfg.subset.tag,
+            **cfg.subset.model_dump(
+                mode="json", exclude={"stores"} if cfg.subset.mode != "stores" else None
+            ),
+        },
         "output": {
             "series": len(series),
             "rows": launch["rows_in"] - launch["rows_dropped_pre_launch"],
