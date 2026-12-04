@@ -1,0 +1,36 @@
+# Error by forecast week: m5 (sample5pct-seed42)
+
+Saved validation forecasts, scored on each week of the 28-day horizon separately, with the scales and weights of the full window. Mean over the validation windows.
+
+- dataset_version: `m5-raw-838f4674ff33`
+- config_hash: `a3d5504abfa8`
+
+## WRMSSE (all 12 levels)
+
+| model | week 1 (days 1-7) | week 2 (days 8-14) | week 3 (days 15-21) | week 4 (days 22-28) |
+|---|---|---|---|---|
+| lightgbm_tuned | 0.7139 | 0.6863 | 0.6843 | 0.6870 |
+| lightgbm | 0.7181 | 0.7064 | 0.7018 | 0.6938 |
+| seasonal_mean | 0.8464 | 0.8152 | 0.7863 | 0.7483 |
+| seasonal_naive | 1.0208 | 1.0493 | 1.0340 | 0.9269 |
+| tsb | 1.1295 | 1.0289 | 0.9684 | 1.0356 |
+
+## RMSSE, total level
+
+| model | week 1 (days 1-7) | week 2 (days 8-14) | week 3 (days 15-21) | week 4 (days 22-28) |
+|---|---|---|---|---|
+| lightgbm | 0.4642 | 0.5172 | 0.4338 | 0.5070 |
+| lightgbm_tuned | 0.4816 | 0.4704 | 0.4037 | 0.4959 |
+| seasonal_mean | 0.7333 | 0.6759 | 0.6073 | 0.4959 |
+| seasonal_naive | 0.8598 | 0.9531 | 0.9041 | 0.6805 |
+| tsb | 1.3980 | 1.2061 | 1.0294 | 1.2245 |
+
+## RMSSE, item x store level
+
+| model | week 1 (days 1-7) | week 2 (days 8-14) | week 3 (days 15-21) | week 4 (days 22-28) |
+|---|---|---|---|---|
+| lightgbm_tuned | 0.8426 | 0.8425 | 0.8260 | 0.7960 |
+| lightgbm | 0.8433 | 0.8409 | 0.8242 | 0.8000 |
+| tsb | 0.8464 | 0.8434 | 0.8416 | 0.8377 |
+| seasonal_mean | 0.8913 | 0.9083 | 0.9064 | 0.8917 |
+| seasonal_naive | 1.0875 | 1.1079 | 1.0998 | 1.0887 |
