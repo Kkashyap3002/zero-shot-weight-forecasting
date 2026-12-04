@@ -39,9 +39,9 @@ models:
   # Phase 7a: closed-form global linear model = DLinear's best case under squared error (D-042).
   # Every lookback x weighting x alpha is scored on tune_windows; the best runs on all windows.
   linear:
-    lookbacks: [56, 112, 224, 364]    # input days, multiples of 7 (weekly cycle)
-    alphas: [0.001, 0.01, 0.1, 1.0]   # ridge strength on the mean-scaled inputs
-    weightings: [none, level]         # level: windows of bigger series count more
+    lookbacks: [224, 364, 546, 728]   # widened after the first grid hit 364 (D-044)
+    alphas: [0.00001, 0.0001, 0.001, 0.01, 0.1, 1.0, 10.0]
+    weightings: [level]               # none lost at 7 of 8 lookbacks across both datasets
     tune_windows: [val_3, val_2]      # val_1 stays out as a held-out check (as D-039)
     train_days: 730                   # target days used for training, same as LightGBM
     min_live_days: 28                 # a training window needs 28 live input days
