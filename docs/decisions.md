@@ -246,3 +246,37 @@ debug dataset, and its windows sit on one seasonal decline that tuning could eas
 the full window's scales and weights. No model is retrained. A horizon-aware LightGBM variant
 is built only if LightGBM loses its lead over `seasonal_mean` in the first week.
 
+
+**D-041: `lightgbm_tuned` is the LightGBM entry in the Phase 10 comparison.**
+Tuning improved the held-out val_1 from 0.6866 to 0.6769 WRMSSE (val_1 was not used by the
+search), and the mean over the three validation windows from 0.7321 to 0.7201. The gain is
+small but was measured on a window the search could not fit, so the tuned settings stay. The
+untuned 6a run is kept in the reports as the reference.
+
+## Phase 7a: Closed-form linear model (2026-12-04)
+
+**D-042: Fit DLinear's best case in closed form before training DLinear.**
+DLinear's trend branch is a moving average, which is a linear map, so DLinear as a whole is
+one linear map from the last L days to the next 28 (`models/linear.py` proves this with
+`dlinear_as_linear` and a test). Under squared error the best such map is a ridge regression.
+Fitting it directly takes seconds, has no randomness, and gives step 7b a reference: if
+gradient-trained DLinear scores worse than `linear_ridge`, the training procedure is the
+problem, not the architecture. Weights are shared by all series (one global model), like
+LightGBM; one set of weights per series would mean 1,520 separate models with little data each.
+
+**D-043: Each input window is divided by its own mean; Christmas is filled in the history.**
+Scaling lets one set of weights serve series that sell 0.2 or 40 units a day (the same idea as
+D-036, applied to both datasets). A window whose mean is 0 is forecast as 0. Days before a
+series launched are filled with the window's mean, and training windows need at least 28 live
+input days. For M5, Dec 25 (stores closed) is replaced in the history by the value 7 days
+earlier so the closure does not pull input means down; it is still never scored (D-026).
+Negative forecasts are clipped to 0. Unlike LightGBM, this model sees past values only: no
+calendar, SNAP, events or prices.
+
+**D-044: Grid over lookback, sample weighting and ridge strength, chosen on val_3 + val_2.**
+Lookback 56/112/224/364 days (multiples of 7), weighting `none` (every window counts the same
+on the scaled scale) or `level` (windows weighted by their mean, closer to WRMSSE's weighting
+by dollar sales), ridge strength 0.001/0.01/0.1/1. The normal equations are built once per
+window, lookback and weighting and solved for every strength. val_1 is held out as in D-039.
+If the chosen value sits at the edge of the grid, the report says so, and the grid is widened
+before the result is used.

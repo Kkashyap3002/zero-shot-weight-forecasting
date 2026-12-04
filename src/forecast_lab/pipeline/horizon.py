@@ -28,7 +28,14 @@ from forecast_lab.evaluation.metrics import WindowScorer
 from forecast_lab.evaluation.splits import Window, split
 from forecast_lab.pipeline.backtest import M5_COLUMNS, _md_table, validation_windows
 
-DEFAULT_MODELS = ("lightgbm", "lightgbm_tuned", "seasonal_mean", "seasonal_naive", "tsb")
+DEFAULT_MODELS = (
+    "lightgbm",
+    "lightgbm_tuned",
+    "linear_ridge",
+    "seasonal_mean",
+    "seasonal_naive",
+    "tsb",
+)
 WEEK_DAYS = 7
 
 

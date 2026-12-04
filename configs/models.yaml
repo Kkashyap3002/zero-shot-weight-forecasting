@@ -35,3 +35,14 @@ models:
     n_startup_trials: 6               # random trials before TPE takes over
     prune_after_trials: 5             # stop a trial early once 5 trials have finished
     storage: sqlite:///optuna.db      # rerunning `make tune` resumes the same study
+
+  # Phase 7a: closed-form global linear model = DLinear's best case under squared error (D-042).
+  # Every lookback x weighting x alpha is scored on tune_windows; the best runs on all windows.
+  linear:
+    lookbacks: [56, 112, 224, 364]    # input days, multiples of 7 (weekly cycle)
+    alphas: [0.001, 0.01, 0.1, 1.0]   # ridge strength on the mean-scaled inputs
+    weightings: [none, level]         # level: windows of bigger series count more
+    tune_windows: [val_3, val_2]      # val_1 stays out as a held-out check (as D-039)
+    train_days: 730                   # target days used for training, same as LightGBM
+    min_live_days: 28                 # a training window needs 28 live input days
+    chunk_rows: 20000                 # windows per chunk; keeps memory low

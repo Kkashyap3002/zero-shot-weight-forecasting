@@ -316,12 +316,42 @@ class TuningConfig(_StrictModel):
     storage: str = "sqlite:///optuna.db"  # resumable: rerunning continues the same study
 
 
+class LinearConfig(_StrictModel):
+    """Closed-form global linear model, DLinear's best case under squared error (Phase 7a).
+
+    Every combination of ``lookbacks`` x ``weightings`` x ``alphas`` is scored on
+    ``tune_windows``; the best one is then run on all validation windows. The other
+    validation windows are the held-out check, as in the LightGBM tuning (D-039).
+    """
+
+    lookbacks: tuple[int, ...] = (56, 112, 224, 364)  # input days L; multiples of 7
+    alphas: tuple[float, ...] = (0.001, 0.01, 0.1, 1.0)  # ridge strength on the scaled scale
+    weightings: tuple[Literal["none", "level"], ...] = ("none", "level")
+    tune_windows: tuple[str, ...] = ("val_3", "val_2")
+    train_days: int = Field(default=730, gt=0)  # target days used for training, as LightGBM
+    min_live_days: int = Field(default=28, gt=0)  # live input days a training window needs
+    chunk_rows: int = Field(default=20_000, gt=0)  # windows per chunk (memory bound)
+
+    @model_validator(mode="after")
+    def _check(self) -> LinearConfig:
+        if not self.lookbacks or min(self.lookbacks) < 1:
+            raise ValueError("lookbacks must be positive days")
+        if not self.alphas or min(self.alphas) <= 0:
+            raise ValueError("alphas must be positive")
+        if not self.weightings:
+            raise ValueError("weightings must not be empty")
+        if self.min_live_days > min(self.lookbacks):
+            raise ValueError("min_live_days is longer than the shortest lookback")
+        return self
+
+
 class ModelsConfig(_StrictModel):
     """The ``models:`` section of ``configs/models.yaml``. Later phases add their models."""
 
     baselines: BaselinesConfig = BaselinesConfig()
     lightgbm: LightGBMConfig = LightGBMConfig()
     lightgbm_tuning: TuningConfig = TuningConfig()
+    linear: LinearConfig = LinearConfig()
 
 
 def load_models_config(path: str | Path = "configs/models.yaml") -> ModelsConfig:
