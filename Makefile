@@ -13,7 +13,7 @@ SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
 .DEFAULT_GOAL := help
 .PHONY: help setup lock lint format test cov check mlflow-check mlflow-ui \
         data data-verify data-card prepare clean eda backtest-plan baselines lightgbm horizon tune \
-        lightgbm-tuned linear features train evaluate report clean-cache
+        lightgbm-tuned linear dlinear features train evaluate report clean-cache
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -93,11 +93,14 @@ lightgbm-tuned:  ## [Phase 6b] Rerun the tuned settings from configs/lightgbm_tu
 linear:  ## [Phase 7a] Closed-form linear model (DLinear's best case): grid on val_3+val_2, then all windows
 	$(RUN) python -m forecast_lab.pipeline.linear_backtest --dataset $(DATASET) $(SUBSET_ARG)
 
+dlinear:  ## [Phase 7b] DLinear trained with Adam (PyTorch, CPU) on the validation windows
+	$(RUN) python -m forecast_lab.pipeline.dlinear_backtest --dataset $(DATASET) $(SUBSET_ARG)
+
 features:  ## [Phase 6] Features are built inside `make lightgbm`, one set per backtest window
 	@echo "features are built per window inside: make lightgbm"; exit 1
 
-train:  ## [Phases 7b-8] Backtest DLinear / TimesFM (built so far: baselines, lightgbm, linear)
-	@echo "make train: not implemented yet (Phases 7b-8); see make baselines / lightgbm / linear"; exit 1
+train:  ## [Phase 8] Backtest TimesFM (built so far: baselines, lightgbm, linear, dlinear)
+	@echo "make train: not implemented yet (Phase 8); see make baselines / lightgbm / linear / dlinear"; exit 1
 
 evaluate:  ## [Phases 9-10] Intervals + comparison
 	@echo "make evaluate: not implemented yet (Phases 9-10)"; exit 1

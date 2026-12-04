@@ -120,6 +120,24 @@ class NormalEquations:
     xty: np.ndarray
     weight_sum: float
     n_samples: int
+    yty: np.ndarray | None = None  # (H,) weighted sum of squared scaled targets
+
+    def mean_loss(self, coef: np.ndarray, intercept: np.ndarray) -> float:
+        """Weighted mean squared error on the scaled scale over all windows, for any weights.
+
+        Uses ``sum w (t - x b)^2 = t't - 2 b'X't + b'X'X b`` per forecast day, so a model
+        trained some other way (DLinear) can be compared with the closed-form optimum on
+        exactly the same windows without passing over the data again.
+
+        Raises:
+            ValueError: If the equations were built without ``yty``.
+        """
+        if self.yty is None:
+            raise ValueError("these normal equations have no yty; rebuild them")
+        beta = np.vstack([coef, intercept[None, :]])
+        sse = self.yty - 2 * np.einsum("ij,ij->j", beta, self.xty)
+        sse = sse + np.einsum("ij,ik,kj->j", beta, self.xtx, beta)
+        return float(sse.sum() / (self.weight_sum * coef.shape[1]))
 
 
 @dataclass(frozen=True)
@@ -170,6 +188,28 @@ def training_origins(origin: int, lookback: int, horizon: int, train_days: int) 
     return range(first, last + 1)
 
 
+def holdout_split(
+    origin: int, lookback: int, horizon: int, train_days: int
+) -> tuple[range, range, range]:
+    """Origins for gradient training with early stopping (Phase 7b).
+
+    Returns:
+        ``(stage1, holdout, full)``. ``holdout`` is the one origin whose ``horizon`` target days
+        are the last known days (``origin - horizon + 1 .. origin``). ``stage1`` holds every
+        training origin whose targets end before those days, so the two never share a target
+        day. ``full`` is :func:`training_origins` (targets up to the origin), used for the refit.
+
+    Raises:
+        ValueError: If no stage-1 origin is left.
+    """
+    full = training_origins(origin, lookback, horizon, train_days)
+    stage1 = range(full.start, full.stop - horizon)
+    if len(stage1) == 0:
+        raise ValueError("not enough history for a holdout window before the origin")
+    holdout = range(origin - horizon, origin - horizon + 1)
+    return stage1, holdout, full
+
+
 def normal_equations(
     y: np.ndarray,
     origin: int,
@@ -206,6 +246,7 @@ def normal_equations(
     per_chunk = max(1, chunk_rows // n_origins)
     xtx = np.zeros((lookback + 1, lookback + 1))
     xty = np.zeros((lookback + 1, horizon))
+    yty = np.zeros(horizon)
     weight_sum, n_samples = 0.0, 0
 
     for start in range(0, n_series, per_chunk):
@@ -222,14 +263,16 @@ def normal_equations(
         design = np.hstack([scaled, np.ones((len(scaled), 1))])
         w = level if weighting == "level" else np.ones(len(scaled))
         weighted = design * w[:, None]
+        scaled_target = target / level[:, None]
         xtx += weighted.T @ design
-        xty += weighted.T @ (target / level[:, None])
+        xty += weighted.T @ scaled_target
+        yty += (w[:, None] * scaled_target**2).sum(axis=0)
         weight_sum += float(w.sum())
         n_samples += len(scaled)
 
     if n_samples == 0:
         raise ValueError("no training window has enough live days and a non-zero level")
-    return NormalEquations(xtx=xtx, xty=xty, weight_sum=weight_sum, n_samples=n_samples)
+    return NormalEquations(xtx=xtx, xty=xty, weight_sum=weight_sum, n_samples=n_samples, yty=yty)
 
 
 def solve(eq: NormalEquations, alpha: float) -> LinearModel:
@@ -286,3 +329,50 @@ def fill_excluded_days(
         if col >= 7:
             out[:, col] = out[:, col - 7]
     return out
+
+
+# ---------------------------------------------------------------- windows for gradient training
+
+
+def sample_index(
+    y: np.ndarray,
+    origins: range,
+    lookback: int,
+    horizon: int,
+    min_live_days: int,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Every usable (series, origin) pair, with the same rules as :func:`normal_equations`.
+
+    A pair is usable when all ``horizon`` target days are live, at least ``min_live_days``
+    input days are live, and the input mean is above 0. Only columns up to
+    ``origins.stop - 1 + horizon`` are read.
+
+    Returns:
+        ``(series, origin)`` arrays of equal length, series-major.
+    """
+    if len(origins) == 0:
+        return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)
+    last = origins.stop - 1 + horizon
+    known = y[:, : last + 1]
+    live = ~np.isnan(known)
+    filled = np.where(live, known, 0.0)
+    zero = np.zeros((len(y), 1))
+    c_live = np.hstack([zero, np.cumsum(live, axis=1)])
+    c_sum = np.hstack([zero, np.cumsum(filled, axis=1)])
+    o = np.asarray(origins)
+    n_live = c_live[:, o + 1] - c_live[:, o - lookback + 1]
+    total = c_sum[:, o + 1] - c_sum[:, o - lookback + 1]
+    target_live = c_live[:, o + 1 + horizon] - c_live[:, o + 1]
+    level = np.where(n_live > 0, total / np.maximum(n_live, 1), 0.0)
+    ok = (target_live == horizon) & (n_live >= min_live_days) & (level > TINY)
+    series, k = np.nonzero(ok)
+    return series.astype(np.int64), o[k].astype(np.int64)
+
+
+def gather_windows(
+    y: np.ndarray, series: np.ndarray, origins: np.ndarray, lookback: int, horizon: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Inputs ``(m, L)`` and targets ``(m, H)`` for the given (series, origin) pairs."""
+    cols = origins[:, None] + np.arange(-lookback + 1, horizon + 1)[None, :]
+    block = y[series[:, None], cols]
+    return block[:, :lookback], block[:, lookback:]

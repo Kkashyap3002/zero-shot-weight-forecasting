@@ -4,7 +4,7 @@
 > well-tuned LightGBM global model, on which kinds of series, and how well calibrated are the
 > uncertainty intervals?
 
-Status: 🚧 **Phases 0-6 complete (tuned LightGBM: validation WRMSSE 0.7201 vs best baseline 0.8347; held-out val_1 0.6769 vs 0.6866 untuned); Phase 7a (closed-form linear model) code ready.** Results, figures and findings will appear here only
+Status: 🚧 **Phases 0-6 complete (tuned LightGBM: validation WRMSSE 0.7201 vs best baseline 0.8347; held-out val_1 0.6769 vs 0.6866 untuned); Phase 7a done (closed-form linear model: 0.8242, level with the best baseline); Phase 7b (DLinear in PyTorch) code ready.** Results, figures and findings will appear here only
 after they've been produced by logged MLflow runs.
 
 ## Roadmap
@@ -18,7 +18,7 @@ after they've been produced by logged MLflow runs.
 | 4 | Rolling-origin backtest + metrics (before any model) | ✅ |
 | 5 | Baselines: naive, seasonal naive/mean, MA, SES, Croston-SBA, TSB, empirical quantiles (ETS/Theta/yearly still open) | ✅ |
 | 6 | LightGBM global model: 6a untuned (direct, Tweedie), 6b Optuna tuning + error by forecast week | ✅ |
-| 7 | 7a closed-form linear model (DLinear's best case under squared error), 7b DLinear in PyTorch | 🔶 7a code + tests done; real run pending |
+| 7 | 7a closed-form linear model (DLinear's best case under squared error) ✅, 7b DLinear in PyTorch | 🔶 7b code + tests done; real run pending |
 | 8 | TimesFM zero-shot | |
 | 9 | Conformal intervals (split + adaptive) | |
 | 10 | Comparison, significance tests, ablations, business translation | |
@@ -59,6 +59,7 @@ make lightgbm            # global LightGBM, untuned
 make horizon             # error by forecast week, from the saved forecasts
 make tune                # Optuna search (resumable), then the tuned run
 make linear              # closed-form linear model: grid on val_3+val_2, then all windows
+make dlinear             # DLinear trained with Adam (PyTorch CPU build)
 ```
 
 `make help` lists every target. Pipeline stage targets that aren't built yet (`features`, `train`, `evaluate`, `report`) exit

@@ -46,3 +46,25 @@ models:
     train_days: 730                   # target days used for training, same as LightGBM
     min_live_days: 28                 # a training window needs 28 live input days
     chunk_rows: 20000                 # windows per chunk; keeps memory low
+
+  # Phase 7b: DLinear trained with Adam in PyTorch (D-046). Same inputs, scaling and weighting
+  # as linear_ridge, so the two differ only in how the weights are found. Not tuned.
+  dlinear:
+    lookback:                         # the lookbacks step 7a chose (D-045)
+      m5: 728
+      electricity: 546
+    weighting: level
+    kernel: 25                        # trend = 25-day moving average (reference default)
+    batch_size: 1024                  # reference uses 32; 1024 keeps an epoch near 1,000 steps
+    learning_rate: 0.001
+    max_epochs: 10                    # reference default
+    patience: 3                       # reference default
+    lr_halving: true                  # halve after every epoch (reference 'type1')
+    refit: true                       # retrain on all windows for the best epoch count
+    train_days: 730
+    min_live_days: 28
+    seed: 42
+    num_threads: 4                    # physical cores (D-038)
+    report_gap: true                  # training loss vs the closed-form optimum
+    gap_alpha: 0.00001                # ridge strength of that optimum (flat below 0.001)
+    chunk_rows: 20000

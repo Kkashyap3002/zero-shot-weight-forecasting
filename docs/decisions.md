@@ -280,3 +280,41 @@ by dollar sales), ridge strength 0.001/0.01/0.1/1. The normal equations are buil
 window, lookback and weighting and solved for every strength. val_1 is held out as in D-039.
 If the chosen value sits at the edge of the grid, the report says so, and the grid is widened
 before the result is used.
+
+**D-045: The widened grid is final: L=728 for M5, L=546 for electricity, level weighting.**
+The first grid chose the largest lookback and the smallest ridge strength, so it was widened
+(D-044): lookbacks 224-728, strengths 0.00001-10, `none` weighting dropped (it lost at 7 of 8
+lookbacks across both datasets). M5 chose L=728 and 0.00001, again at both edges, and is kept:
+each lookback step gained less (364 to 546: 0.0086; 546 to 728: 0.0042), L=728 is two full years,
+and the score is flat in the ridge strength from 0.00001 to 0.001 (within 0.00004). With about a
+million training windows for 729 weights per forecast day, the penalty has nothing to fix.
+Electricity chose L=546 and strength 1, both inside the grid. Results: M5 0.8242 (held-out val_1
+0.8106, against 0.8006 for seasonal_mean), electricity 1.3652.
+
+## Phase 7b: DLinear in PyTorch (2026-12-05)
+
+**D-046: DLinear is trained the reference way, with one change: batch 1024 instead of 32.**
+Own implementation (about 40 lines) of the reference model: 25-day moving-average trend with the
+ends padded by repetition, one shared `nn.Linear` per branch, outputs added. Training follows
+the reference defaults (Adam, squared error, learning rate halved after every epoch, at most 10
+epochs, early stopping patience 3) except the batch: M5 has about a million training windows, and
+batch 32 would mean about 33,000 steps per epoch on a CPU. With batch 1024 an epoch is about
+1,000 steps; the learning rate is 0.001 (the reference default of 0.0001 was set for batch 32).
+Inputs, scaling, weighting and lookbacks are those of `linear_ridge` (D-043, D-045), so the two
+models differ only in how the weights are found. Nothing is tuned on the validation windows.
+PyTorch is the CPU build (2.15 supports Python 3.11-3.15), installed from PyTorch's own index
+through a uv `explicit` index so all other packages still come from PyPI.
+
+**D-047: Early stopping uses the last 28 known days; then DLinear is refitted on everything.**
+Stage 1 trains on windows whose targets end before the last 28 days before the origin and scores
+the window whose targets are exactly those 28 days (one per series) after every epoch. The best
+epoch count is kept, and stage 2 retrains from the same seed on all windows (targets up to the
+origin) for that many epochs, so DLinear sees the same data as `linear_ridge`. The scored
+validation window is never used for stopping.
+
+**D-048: The report measures how close Adam got to the least-squares optimum.**
+DLinear is collapsed to one linear map and its training loss is computed on exactly the windows
+`linear_ridge` uses, through the normal equations (`NormalEquations.mean_loss`, no extra pass
+over the data), next to the closed-form loss at strength 0.00001. A gap near 0 means Adam found
+the optimum; a clear gap means the training procedure limits DLinear. The gap can be very
+slightly negative, because the reference carries a tiny ridge penalty.

@@ -345,6 +345,51 @@ class LinearConfig(_StrictModel):
         return self
 
 
+class DLinearConfig(_StrictModel):
+    """DLinear trained by gradient descent in PyTorch (Phase 7b).
+
+    Inputs, scaling and weighting match the closed-form ``linear_ridge`` of step 7a, so the
+    two differ only in how the weights are found. Nothing here is tuned on the validation
+    windows: the lookback and weighting are the ones step 7a chose, the training settings
+    follow the reference implementation except for the batch size (see D-046).
+    """
+
+    lookback: dict[str, int] = Field(default_factory=lambda: {"m5": 728, "electricity": 546})
+    weighting: Literal["none", "level"] = "level"
+    kernel: int = Field(default=25, gt=0)  # moving-average window of the trend branch (odd)
+    batch_size: int = Field(default=1024, gt=0)
+    learning_rate: float = Field(default=1e-3, gt=0)
+    max_epochs: int = Field(default=10, gt=0)
+    patience: int = Field(default=3, gt=0)  # stop after this many epochs without improvement
+    lr_halving: bool = True  # halve the learning rate after every epoch
+    refit: bool = True  # retrain on all windows for the best number of epochs
+    train_days: int = Field(default=730, gt=0)
+    min_live_days: int = Field(default=28, gt=0)
+    seed: int = Field(default=42, ge=0)
+    num_threads: int = Field(default=4, gt=0)  # physical cores (D-038)
+    report_gap: bool = True  # compare the training loss with the closed-form optimum
+    gap_alpha: float = Field(default=1e-5, gt=0)  # ridge strength of that optimum (D-045)
+    chunk_rows: int = Field(default=20_000, gt=0)
+
+    @model_validator(mode="after")
+    def _check(self) -> DLinearConfig:
+        if self.kernel % 2 == 0:
+            raise ValueError("kernel must be odd")
+        if not self.lookback or min(self.lookback.values()) < self.min_live_days:
+            raise ValueError("every lookback must be at least min_live_days")
+        return self
+
+    def lookback_for(self, dataset: str) -> int:
+        """Input days for ``dataset``.
+
+        Raises:
+            KeyError: If the dataset has no lookback.
+        """
+        if dataset not in self.lookback:
+            raise KeyError(f"no DLinear lookback configured for {dataset!r}")
+        return self.lookback[dataset]
+
+
 class ModelsConfig(_StrictModel):
     """The ``models:`` section of ``configs/models.yaml``. Later phases add their models."""
 
@@ -352,6 +397,7 @@ class ModelsConfig(_StrictModel):
     lightgbm: LightGBMConfig = LightGBMConfig()
     lightgbm_tuning: TuningConfig = TuningConfig()
     linear: LinearConfig = LinearConfig()
+    dlinear: DLinearConfig = DLinearConfig()
 
 
 def load_models_config(path: str | Path = "configs/models.yaml") -> ModelsConfig:

@@ -27,6 +27,7 @@ dependencies = [
     "matplotlib>=3.9", # Phase 3 EDA figures (written as PNG, no display needed)
     "lightgbm>=4.5",   # Phase 6 global model (4.7.0 is current; docs checked against it)
     "optuna>=5.0",     # Phase 6b tuning (API checked against the 5.1.0 docs)
+    "torch>=2.15",     # Phase 7b DLinear; CPU build from the PyTorch index below (D-046)
 ]
 
 [dependency-groups]
@@ -41,6 +42,16 @@ dev = [
     "pytest-cov>=5.0",
     "pre-commit>=4.0",
 ]
+
+# PyTorch's CPU-only wheels live on their own index. `explicit = true` means only the packages
+# pinned to it below come from there; everything else still comes from PyPI.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/forecast_lab"]
