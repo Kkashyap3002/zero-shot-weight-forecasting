@@ -332,3 +332,28 @@ On electricity DLinear stopped 18-23% above the (alpha 0.00001) optimum and had 
 Observation for Phase 10, not yet explained: both linear models beat tuned LightGBM at the
 bottom levels (item x store 0.8408 against 0.8651, item 0.8361 against 0.8616) while LightGBM
 wins clearly at the aggregated ones (total 0.4767 against 0.7384).
+
+## Phase 8a: TimesFM probe (2026-12-05)
+
+**D-050: TimesFM runs zero-shot on CPU from the `timesfm` package; probe before building.**
+`timesfm>=3.0.2` (3.0.2, September 2026) ships TimesFM 2.5 (`google/timesfm-2.5-200m-pytorch`,
+200M parameters, Apache-2.0 weights) and TimesFM 3.0 (`google/timesfm-3.0-pytorch`, 330M
+parameters, weights under the TimesFM Non-Commercial License v1.0: benchmarking is allowed,
+production use is not). Both run on the CPU PyTorch of D-046. The docs show CUDA only and
+say nothing about CPU speed or memory, so `make probe-timesfm` first loads each model on CPU,
+prints the real call signatures and output shapes, and times 24 M5 series from `val_1`; the
+backtest code is written against what the probe shows. Neither model is tuned, so all three
+validation windows stay fair checks. Neither returns quantiles beyond 0.1-0.9, so M5 WSPL
+waits for the conformal intervals of Phase 9; Phase 8 reports 80% interval coverage.
+
+**D-051: Pretraining overlap: M5 not listed; electricity is very likely contaminated.**
+The TimesFM 1.0 pretraining corpus (paper, Table 1) lists synthetic data, Wiki pageviews,
+Google Trends, M4, Traffic, Weather, LibCity, Favorita Sales (daily retail, 111,840 series)
+and an hourly Electricity set of 321 series. TimesFM 2.0 adds 20 listed LOTSA datasets.
+Neither list contains M5 or Walmart. The 321-series Electricity set is, as far as known here,
+the common hourly version of the same UCI ElectricityLoadDiagrams 2011-2014 data our
+electricity dataset comes from, so TimesFM's electricity scores may include memorised data:
+they are reported for debugging only and support no claim. The corpora of 2.5 and 3.0 are not
+itemised in the documentation checked so far; whether they contain M5 is open and is checked
+again before Phase 10. Favorita is a different retailer, so it gives familiarity with daily
+retail demand, not with our series.

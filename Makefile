@@ -13,7 +13,7 @@ SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
 .DEFAULT_GOAL := help
 .PHONY: help setup lock lint format test cov check mlflow-check mlflow-ui \
         data data-verify data-card prepare clean eda backtest-plan baselines lightgbm horizon tune \
-        lightgbm-tuned linear dlinear features train evaluate report clean-cache
+        lightgbm-tuned linear dlinear probe-timesfm features train evaluate report clean-cache
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -95,6 +95,10 @@ linear:  ## [Phase 7a] Closed-form linear model (DLinear's best case): grid on v
 
 dlinear:  ## [Phase 7b] DLinear trained with Adam (PyTorch, CPU) on the validation windows
 	$(RUN) python -m forecast_lab.pipeline.dlinear_backtest --dataset $(DATASET) $(SUBSET_ARG)
+
+probe-timesfm:  ## [Phase 8a] Load TimesFM 2.5 and 3.0 on CPU, time them on 24 M5 series (downloads weights once)
+	-$(RUN) python -m forecast_lab.pipeline.timesfm_probe --model 2.5
+	-$(RUN) python -m forecast_lab.pipeline.timesfm_probe --model 3.0
 
 features:  ## [Phase 6] Features are built inside `make lightgbm`, one set per backtest window
 	@echo "features are built per window inside: make lightgbm"; exit 1

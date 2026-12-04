@@ -28,6 +28,7 @@ dependencies = [
     "lightgbm>=4.5",   # Phase 6 global model (4.7.0 is current; docs checked against it)
     "optuna>=5.0",     # Phase 6b tuning (API checked against the 5.1.0 docs)
     "torch>=2.15",     # Phase 7b DLinear; CPU build from the PyTorch index below (D-046)
+    "timesfm>=3.0.2",  # Phase 8 TimesFM 2.5 + 3.0; torch comes from the line above (D-050)
 ]
 
 [dependency-groups]
