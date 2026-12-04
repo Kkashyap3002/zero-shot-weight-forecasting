@@ -13,6 +13,7 @@ Saved validation forecasts, scored on each week of the 28-day horizon separately
 | lightgbm | 0.7181 | 0.7064 | 0.7018 | 0.6938 |
 | seasonal_mean | 0.8464 | 0.8152 | 0.7863 | 0.7483 |
 | linear_ridge | 0.8544 | 0.7904 | 0.7480 | 0.7556 |
+| dlinear | 0.9049 | 0.8252 | 0.7569 | 0.7434 |
 | seasonal_naive | 1.0208 | 1.0493 | 1.0340 | 0.9269 |
 | tsb | 1.1295 | 1.0289 | 0.9684 | 1.0356 |
 
@@ -25,6 +26,7 @@ Saved validation forecasts, scored on each week of the 28-day horizon separately
 | seasonal_mean | 0.7333 | 0.6759 | 0.6073 | 0.4959 |
 | linear_ridge | 0.8397 | 0.7374 | 0.5790 | 0.6764 |
 | seasonal_naive | 0.8598 | 0.9531 | 0.9041 | 0.6805 |
+| dlinear | 0.9524 | 0.8246 | 0.6136 | 0.6505 |
 | tsb | 1.3980 | 1.2061 | 1.0294 | 1.2245 |
 
 ## RMSSE, item x store level
@@ -32,6 +34,7 @@ Saved validation forecasts, scored on each week of the 28-day horizon separately
 | model | week 1 (days 1-7) | week 2 (days 8-14) | week 3 (days 15-21) | week 4 (days 22-28) |
 |---|---|---|---|---|
 | linear_ridge | 0.8172 | 0.8129 | 0.8046 | 0.7932 |
+| dlinear | 0.8199 | 0.8142 | 0.8043 | 0.7937 |
 | lightgbm_tuned | 0.8426 | 0.8425 | 0.8260 | 0.7960 |
 | lightgbm | 0.8433 | 0.8409 | 0.8242 | 0.8000 |
 | tsb | 0.8464 | 0.8434 | 0.8416 | 0.8377 |

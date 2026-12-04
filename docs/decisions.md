@@ -318,3 +318,17 @@ DLinear is collapsed to one linear map and its training loss is computed on exac
 over the data), next to the closed-form loss at strength 0.00001. A gap near 0 means Adam found
 the optimum; a clear gap means the training procedure limits DLinear. The gap can be very
 slightly negative, because the reference carries a tiny ridge penalty.
+
+**D-049: Phase 7 result: on M5, gradient training adds nothing over the closed form.**
+DLinear's training loss ended 0.03-0.14% above the least-squares optimum, but its WRMSSE was
+0.8494 against 0.8242 for `linear_ridge` (worse on all three windows), at 6-8x the fit time.
+The difference is a level error that adds up across series: DLinear is worse by 0.063 at the
+total level, 0.040-0.051 at state, category and department, 0.010-0.026 at the store levels and
+only 0.002 at item and item x store, and its bias is more negative (-0.076 against -0.058). A
+per-series squared-error loss barely notices a small shared under-forecast; the aggregated
+levels of WRMSSE punish it. `linear_ridge` is therefore the linear entry for Phase 10.
+On electricity DLinear stopped 18-23% above the (alpha 0.00001) optimum and had the best mean
+(1.3160), all of it from val_1; with three windows on one autumn decline this is not a ranking.
+Observation for Phase 10, not yet explained: both linear models beat tuned LightGBM at the
+bottom levels (item x store 0.8408 against 0.8651, item 0.8361 against 0.8616) while LightGBM
+wins clearly at the aggregated ones (total 0.4767 against 0.7384).

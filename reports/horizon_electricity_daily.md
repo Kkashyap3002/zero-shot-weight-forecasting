@@ -9,6 +9,7 @@ Saved validation forecasts, scored on each week of the 28-day horizon separately
 
 | model | week 1 (days 1-7) | week 2 (days 8-14) | week 3 (days 15-21) | week 4 (days 22-28) |
 |---|---|---|---|---|
+| dlinear | 1.1593 | 1.4436 | 1.2688 | 1.2125 |
 | lightgbm | 1.2448 | 1.7702 | 1.4581 | 1.3254 |
 | linear_ridge | 1.5534 | 1.3107 | 1.0312 | 1.3823 |
 | seasonal_naive | 1.8857 | 2.2207 | 2.0714 | 2.9419 |
@@ -19,6 +20,7 @@ Saved validation forecasts, scored on each week of the 28-day horizon separately
 
 | model | week 1 (days 1-7) | week 2 (days 8-14) | week 3 (days 15-21) | week 4 (days 22-28) |
 |---|---|---|---|---|
+| dlinear | 1.1740 | 1.5733 | 1.3470 | 1.2975 |
 | lightgbm | 1.2437 | 1.9412 | 1.5123 | 1.4364 |
 | linear_ridge | 1.7824 | 1.3875 | 0.9694 | 1.5153 |
 | seasonal_naive | 2.2456 | 2.6969 | 2.4764 | 3.6373 |
@@ -29,6 +31,7 @@ Saved validation forecasts, scored on each week of the 28-day horizon separately
 
 | model | week 1 (days 1-7) | week 2 (days 8-14) | week 3 (days 15-21) | week 4 (days 22-28) |
 |---|---|---|---|---|
+| dlinear | 1.1447 | 1.3138 | 1.1907 | 1.1275 |
 | lightgbm | 1.2460 | 1.5991 | 1.4039 | 1.2145 |
 | linear_ridge | 1.3245 | 1.2338 | 1.0931 | 1.2493 |
 | seasonal_naive | 1.5259 | 1.7446 | 1.6665 | 2.2465 |
