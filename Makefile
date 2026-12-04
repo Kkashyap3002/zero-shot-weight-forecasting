@@ -6,10 +6,13 @@ DATA_RUN ?= uv run --group data
 CONFIG   ?= configs/base.yaml
 # m5 | electricity | all   (e.g. `make data DATASET=electricity`)
 DATASET  ?= all
+# Phases 2-3: override the subset in configs/data.yaml, e.g. `make prepare SUBSET=full`
+SUBSET   ?=
+SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
 
 .DEFAULT_GOAL := help
 .PHONY: help setup lock lint format test cov check mlflow-check mlflow-ui \
-        data data-verify data-card clean features train evaluate report clean-cache
+        data data-verify data-card prepare clean eda features train evaluate report clean-cache
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -58,8 +61,13 @@ data-verify:  ## [Phase 1] Re-check raw files against data/manifests/*.json (no 
 data-card:  ## [Phase 1] Write reports/data_card_*.md|json from the raw files
 	$(RUN) python -m forecast_lab.data.card --dataset $(DATASET)
 
-clean:  ## [Phase 2] Wide->long, validate, write Parquet  (NOTE: data cleaning, not file cleanup)
-	@echo "make clean: not implemented yet (Phase 2)"; exit 1
+prepare:  ## [Phase 2] Wide->long, trim pre-launch rows, validate, write Parquet
+	$(RUN) python -m forecast_lab.data.prepare --dataset $(DATASET) $(SUBSET_ARG)
+
+clean: prepare  ## [Phase 2] Same as `prepare` (data cleaning, not file cleanup)
+
+eda:  ## [Phase 3] EDA report + figures for the prepared M5 subset
+	$(RUN) python -m forecast_lab.eda.m5 $(SUBSET_ARG)
 
 features:  ## [Phase 6] Build leakage-safe features
 	@echo "make features: not implemented yet (Phase 6)"; exit 1

@@ -14,6 +14,7 @@ import urllib.request
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from forecast_lab.config import DataConfig, ElectricityConfig, M5Config, load_data_config
 from forecast_lab.data.checksums import verify_manifest, write_manifest
@@ -74,18 +75,43 @@ def ensure_m5(cfg: M5Config, raw_root: Path, run: Runner = subprocess.run) -> Pa
     return target
 
 
+DOWNLOAD_TIMEOUT_S = 60  # per read: a stalled connection fails instead of hanging forever
+_CHUNK = 1 << 20  # 1 MiB
+_PROGRESS_EVERY = 10 * _CHUNK
+
+
+def _copy_with_progress(src: Any, dst: Any, total: int | None) -> int:
+    """Copy a response to a file in chunks, printing progress every 10 MiB."""
+    copied = next_report = 0
+    while chunk := src.read(_CHUNK):
+        dst.write(chunk)
+        copied += len(chunk)
+        if copied >= next_report:
+            pct = f" ({copied / total:.0%})" if total else ""
+            print(f"  {copied / _CHUNK:,.0f} MiB{pct}", flush=True)
+            next_report += _PROGRESS_EVERY
+    return copied
+
+
 def ensure_electricity(
     cfg: ElectricityConfig,
     raw_root: Path,
-    opener: Callable[[str], object] = urllib.request.urlopen,
+    opener: Callable[..., Any] = urllib.request.urlopen,
 ) -> Path:
     """Download the UCI zip and extract only the expected data file.
+
+    The UCI server sometimes drops long downloads and does not support resuming. If
+    that keeps happening, download the zip in a browser and run
+    ``unzip -j <zip> LD2011_2014.txt -d data/raw/electricity/``; this function then
+    skips the download because the file is already there.
 
     Returns:
         The folder containing the extracted file.
 
     Raises:
         FileNotFoundError: If the zip does not contain ``cfg.data_file``.
+        OSError: If the download stalls for longer than ``DOWNLOAD_TIMEOUT_S`` or ends
+            early (the partial ``.part`` file is removed).
     """
     target = raw_root / cfg.raw_subdir
     target.mkdir(parents=True, exist_ok=True)
@@ -95,9 +121,17 @@ def ensure_electricity(
 
     zip_path = target / cfg.zip_name
     part = zip_path.with_suffix(zip_path.suffix + ".part")
-    print(f"Downloading {cfg.url} (~250 MB) ...")
-    with opener(cfg.url) as resp, part.open("wb") as out:  # type: ignore[attr-defined]
-        shutil.copyfileobj(resp, out)
+    print(f"Downloading {cfg.url} (~250 MB) ...", flush=True)
+    try:
+        with opener(cfg.url, timeout=DOWNLOAD_TIMEOUT_S) as resp, part.open("wb") as out:
+            length = getattr(resp, "headers", {}).get("Content-Length")
+            total = int(length) if length else None
+            copied = _copy_with_progress(resp, out, total)
+        if total is not None and copied != total:
+            raise OSError(f"download ended early: got {copied:,} of {total:,} bytes")
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
     part.replace(zip_path)
 
     with zipfile.ZipFile(zip_path) as zf:

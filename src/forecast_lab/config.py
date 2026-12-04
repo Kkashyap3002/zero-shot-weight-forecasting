@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
@@ -81,12 +81,48 @@ class ForecastTaskConfig(_StrictModel):
     decision: str = "Per store-item stock to order over the next horizon days."
 
 
+class SubsetConfig(_StrictModel):
+    """Which M5 series to prepare (Phase 2).
+
+    ``sample`` takes the same fraction from every store x category cell, so the subset
+    keeps the mix of stores, states and categories. ``stores`` keeps whole stores.
+    ``full`` keeps all 30,490 series.
+    """
+
+    mode: Literal["sample", "stores", "full"] = "sample"
+    sample_frac: float = Field(default=0.05, gt=0, le=1)
+    stores: tuple[str, ...] = ("CA_1",)
+    seed: int = Field(default=42, ge=0)
+
+    @property
+    def tag(self) -> str:
+        """Short, filesystem-safe name used in output paths and MLflow tags."""
+        if self.mode == "full":
+            return "full"
+        if self.mode == "stores":
+            return "stores-" + "-".join(self.stores)
+        return f"sample{round(self.sample_frac * 100, 2):g}pct-seed{self.seed}"
+
+
+class IntermittencyConfig(_StrictModel):
+    """Syntetos-Boylan demand classes (Syntetos, Boylan & Croston, 2005).
+
+    ADI = average interval between non-zero demands; CV2 = squared coefficient of
+    variation of the non-zero demand sizes. The cut-offs are the published ones.
+    """
+
+    adi_cutoff: float = Field(default=1.32, gt=0)
+    cv2_cutoff: float = Field(default=0.49, gt=0)
+
+
 class DataConfig(_StrictModel):
     """The ``data:`` section of ``configs/data.yaml``."""
 
     m5: M5Config = M5Config()
     electricity: ElectricityConfig = ElectricityConfig()
     task: ForecastTaskConfig = ForecastTaskConfig()
+    subset: SubsetConfig = SubsetConfig()
+    intermittency: IntermittencyConfig = IntermittencyConfig()
 
 
 def load_yaml(path: str | Path) -> dict[str, Any]:

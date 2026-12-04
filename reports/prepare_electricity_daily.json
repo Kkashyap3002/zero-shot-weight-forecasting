@@ -1,0 +1,27 @@
+{
+  "daily_aggregation": {
+    "days_dropped_incomplete": 0,
+    "readings_per_full_day": 96
+  },
+  "dataset": "electricity",
+  "dataset_version": "electricity-raw-dd81e1381728",
+  "demand_class_counts": {
+    "erratic": 11,
+    "intermittent": 2,
+    "smooth": 357
+  },
+  "launch_trimming": {
+    "rows_dropped_pre_launch": 103723,
+    "rows_in": 540570,
+    "series_dropped_never_launched": 0,
+    "series_in": 370,
+    "zero_days_between_launch_and_first_sale": 0
+  },
+  "output": {
+    "first_date": "2011-01-01",
+    "last_date": "2014-12-31",
+    "rows": 436847,
+    "series": 370,
+    "unit": "kWh per day"
+  }
+}

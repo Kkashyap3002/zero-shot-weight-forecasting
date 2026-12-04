@@ -38,6 +38,10 @@ Nothing in `data/` is committed except this file, the folder markers and `data/m
 - **License:** CC BY 4.0, so credit the source if you publish results.
 - **Use:** a fast end-to-end check of the pipeline. In Phase 2 we aggregate it to daily so the
   28-day horizon and 7-day season match M5.
+- **If the download keeps failing:** the UCI server sometimes drops long downloads and cannot
+  resume them. Download the zip in a browser instead, then
+  `unzip -j <path-to-zip> LD2011_2014.txt -d data/raw/electricity/` and run `make data`. It
+  finds the file, skips the download and records the checksum.
 
 ## Setup on Windows with WSL2 (do all of this *inside* the WSL terminal)
 

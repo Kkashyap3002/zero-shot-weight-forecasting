@@ -24,6 +24,7 @@ dependencies = [
     "pyyaml>=6.0",
     "pydantic>=2.7",
     "mlflow>=3.7",     # 3.7+ defaults to the SQLite backend; file store is deprecated
+    "matplotlib>=3.9", # Phase 3 EDA figures (written as PNG, no display needed)
 ]
 
 [dependency-groups]

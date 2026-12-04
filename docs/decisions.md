@@ -61,3 +61,47 @@ Kaggle rules page could not be read. Record the real terms in `data/README.md` b
 Only the download step needs it, and `make data` uses `uv run --group data`. Competition name is
 passed positionally (`kaggle competitions download m5-forecasting-accuracy -p ... --unzip`), as in
 the current Kaggle CLI docs.
+
+## Phase 2: Cleaning and reshaping (2026-12-04)
+
+**D-013: Long format with `unique_id`, `ds`, `y`.**
+One row per series per day. These are the column names statsforecast, neuralforecast and the
+TimesFM wrappers expect, so later phases need no renaming. M5 hierarchy columns, `sell_price`
+and the row's own state SNAP flag (`snap`) are kept beside them. Date-level information
+(events, weekday, all three SNAP columns) lives in `calendar.parquet`, which also keeps the 28
+future dates, because those features are known in advance.
+
+**D-014: A series starts on its launch date: first price or first sale, whichever is earlier.**
+Zeros before launch mean "not on sale yet" and are dropped. Zeros after launch are real
+zero-demand days and are kept. Using the earlier of the two signals means a sale recorded
+before the first price row is never thrown away. Anything odd (sales on a day without a price,
+priced days before the first sale) is counted in the prepare report, not silently fixed.
+
+**D-015: Hard validation rules stop the pipeline; soft findings are reported.**
+Hard: no missing ids/dates/targets, unique (series, date), no negative sales, no date gaps,
+all series end on the same date. These are plain pandas checks in `validate_long` rather than
+a schema library, to keep dependencies small; each rule has a test with a broken example.
+
+**D-016: Default subset = 5% of series from every store x category cell (seed 42).**
+About 1,500 series keep the real mix of stores, states and categories while running in
+seconds. `make prepare SUBSET=full` runs all 30,490 series (processed one store at a time so
+memory stays flat). Each subset writes to its own folder, so results never mix.
+
+**D-017: Intermittency uses Syntetos-Boylan (ADI 1.32, CV2 0.49) on history before the last 28 days.**
+The final horizon is excluded so the class of a series never depends on days we will later
+forecast. ADI is computed as days in the window divided by non-zero days.
+
+**D-018: Every prepare run checks the raw files against their manifest first.**
+The MLflow `dataset_version` tag is a hash of the manifest, so it changes only if the raw
+data changes.
+
+## Phase 3: EDA (2026-12-04)
+
+**D-019: The EDA report holds numbers only; conclusions are written after reading them.**
+`make eda` writes `reports/eda_m5_<subset>.md` plus figures and logs headline numbers to
+MLflow. The modelling decisions they lead to go in `docs/eda_findings.md`, written once the
+real numbers have been reviewed, so no conclusion is assumed in code.
+
+**D-020: Closure days are detected from units per series on sale, not raw totals.**
+Raw totals are low in early years simply because fewer items had launched.
+

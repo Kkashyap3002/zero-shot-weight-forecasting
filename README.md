@@ -4,7 +4,7 @@
 > well-tuned LightGBM global model, on which kinds of series, and how well calibrated are the
 > uncertainty intervals?
 
-Status: 🚧 **Phase 0 complete; Phase 1 code ready, waiting for the first real data download.** Results, figures and findings will appear here only
+Status: 🚧 **Phases 0-1 complete; Phases 2-3 code ready, waiting for the first real run.** Results, figures and findings will appear here only
 after they've been produced by logged MLflow runs.
 
 ## Roadmap
@@ -12,9 +12,9 @@ after they've been produced by logged MLflow runs.
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Repo, pinned env, lint/test, CI, MLflow tracking | ✅ |
-| 1 | Problem framing, M5 + debug dataset download | 🔶 code + tests done; real download pending |
-| 2 | Wide→long, validation, intermittency stats | |
-| 3 | EDA → modelling decisions | |
+| 1 | Problem framing, M5 + debug dataset download | ✅ |
+| 2 | Wide→long, validation, intermittency stats | 🔶 code + tests done; real run pending |
+| 3 | EDA → modelling decisions | 🔶 code + tests done; real run pending |
 | 4 | Rolling-origin backtest + metrics (before any model) | |
 | 5 | Baselines: naive, seasonal naive, MA, ETS/Theta | |
 | 6 | LightGBM global model (direct vs recursive, Optuna, Tweedie) | |
@@ -41,8 +41,16 @@ make mlflow-ui               # browse runs at http://127.0.0.1:5000
 
 Data (Phase 1): follow **`data/README.md`** (Kaggle token setup for WSL2), then `make data`, `make data-card`.
 
-`make help` lists every target. Pipeline stage targets (`data`, `clean`, `features`, `train`,
-`evaluate`, `report`) exit with an error until their phase is built.
+Prepare and explore (Phases 2-3):
+
+```bash
+make prepare              # validated Parquet for M5 (5% subset) + electricity -> data/processed/
+make eda                  # reports/eda_m5_<subset>.md + figures
+make prepare SUBSET=full  # all 30,490 M5 series, when you're ready
+```
+
+`make help` lists every target. Pipeline stage targets that aren't built yet (`features`, `train`, `evaluate`, `report`) exit
+with an error until their phase is built.
 
 <details><summary>Without uv (plain pip)</summary>
 

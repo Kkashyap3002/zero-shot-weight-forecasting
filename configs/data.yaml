@@ -1,4 +1,4 @@
-# Phase 1-2: dataset choice, forecasting task and where files live.
+# Phases 1-2: dataset choice, forecasting task and where files live.
 data:
   m5:
     kaggle_competition: m5-forecasting-accuracy
@@ -20,3 +20,16 @@ data:
     decision: >-
       How many units of each item to stock in each store for the next 28 days
       (replenishment / safety stock).
+
+  # Phase 2: which M5 series to prepare. Start small, switch to `full` once the
+  # pipeline works end to end (`make prepare SUBSET=full`).
+  subset:
+    mode: sample         # sample | stores | full
+    sample_frac: 0.05    # ~5% of series, same share from every store x category
+    stores: [CA_1]       # used only when mode = stores
+    seed: 42
+
+  # Syntetos-Boylan cut-offs for smooth / intermittent / erratic / lumpy demand.
+  intermittency:
+    adi_cutoff: 1.32
+    cv2_cutoff: 0.49

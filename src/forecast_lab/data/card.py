@@ -146,9 +146,11 @@ def electricity_card(raw_dir: Path, cfg: ElectricityConfig) -> dict[str, Any]:
     }
 
 
-def render_markdown(card: dict[str, Any], manifest: dict[str, Any] | None) -> str:
+def render_markdown(
+    card: dict[str, Any], manifest: dict[str, Any] | None, title: str = "Data card"
+) -> str:
     """Render a card dict as readable Markdown (flat sections, one table each)."""
-    lines = [f"# Data card: {card['dataset']}", ""]
+    lines = [f"# {title}: {card['dataset']}", ""]
     if manifest:
         lines += ["## Files (from manifest)", "", "| file | bytes | sha256 |", "|---|---|---|"]
         for name, info in manifest["files"].items():

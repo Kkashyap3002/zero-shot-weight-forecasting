@@ -159,7 +159,7 @@ def _zip_bytes(members: dict[str, bytes]) -> bytes:
 def test_ensure_electricity_extracts_only_expected_member(tmp_path):
     cfg = ElectricityConfig()
     payload = _zip_bytes({"../evil.txt": b"bad", cfg.data_file: b"hello"})
-    out = ensure_electricity(cfg, tmp_path / "raw", opener=lambda _url: io.BytesIO(payload))
+    out = ensure_electricity(cfg, tmp_path / "raw", opener=lambda _url, **_kw: io.BytesIO(payload))
     assert (out / cfg.data_file).read_bytes() == b"hello"
     assert not (tmp_path / "evil.txt").exists()
     assert not (out / "evil.txt").exists()
@@ -172,7 +172,7 @@ def test_ensure_electricity_skips_when_present(tmp_path):
     folder.mkdir()
     (folder / cfg.data_file).write_text("already here")
 
-    def no_network(_url):
+    def no_network(_url, **_kw):
         raise AssertionError("must not download")
 
     assert ensure_electricity(cfg, tmp_path, opener=no_network) == folder
@@ -181,7 +181,9 @@ def test_ensure_electricity_skips_when_present(tmp_path):
 def test_ensure_electricity_missing_member(tmp_path):
     payload = _zip_bytes({"other.txt": b"x"})
     with pytest.raises(FileNotFoundError, match="LD2011_2014.txt"):
-        ensure_electricity(ElectricityConfig(), tmp_path, opener=lambda _url: io.BytesIO(payload))
+        ensure_electricity(
+            ElectricityConfig(), tmp_path, opener=lambda _url, **_kw: io.BytesIO(payload)
+        )
 
 
 # ---------------------------------------------------------------- orchestration
@@ -211,3 +213,24 @@ def test_run_dataset_m5_writes_then_verifies_manifest(tmp_path, capsys):
 def test_run_dataset_unknown_name(tmp_path):
     with pytest.raises(ValueError, match="unknown dataset"):
         run_dataset("nope", DataConfig(), tmp_path, tmp_path, verify_only=False)
+
+
+class _Resp(io.BytesIO):
+    def __init__(self, data: bytes, length: int):
+        super().__init__(data)
+        self.headers = {"Content-Length": str(length)}
+
+
+def test_ensure_electricity_passes_timeout_and_detects_truncation(tmp_path):
+    cfg = ElectricityConfig()
+    payload = _zip_bytes({cfg.data_file: b"hello"})
+    seen = {}
+
+    def short_opener(url, **kw):
+        seen.update(kw)
+        return _Resp(payload[:10], length=len(payload))  # server cut the transfer
+
+    with pytest.raises(OSError, match="ended early"):
+        ensure_electricity(cfg, tmp_path, opener=short_opener)
+    assert seen["timeout"] == download.DOWNLOAD_TIMEOUT_S
+    assert not list((tmp_path / cfg.raw_subdir).glob("*.part"))  # no partial file left behind
