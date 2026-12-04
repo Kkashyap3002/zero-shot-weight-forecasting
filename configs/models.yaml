@@ -1,2 +1,12 @@
-# Phases 5-8: baselines, LightGBM, DLinear, TimesFM hyperparameters.
-models: {}
+# Phases 5-8: model settings. Each phase adds its own section.
+models:
+  # Phase 5: simple benchmarks every later model must beat (D-027).
+  baselines:
+    season_length: 7            # weekly cycle (EDA finding 2)
+    moving_average_window: 28   # moving_average: mean of the last 28 days
+    seasonal_mean_weeks: 4      # seasonal_mean: mean of the same weekday over 4 weeks
+    ses_alphas: [0.05, 0.1, 0.2, 0.3]  # ses: alpha picked per series on its own history
+    croston_alpha: 0.1          # croston_sba: smoothing for sizes and intervals
+    tsb_alpha: 0.1              # tsb: smoothing for demand size
+    tsb_beta: 0.1               # tsb: smoothing for the chance of a sale
+    empirical_window: 56        # empirical_quantiles: last 56 days, all 9 quantiles

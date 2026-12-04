@@ -4,7 +4,11 @@ backtest:
   horizon: 28          # forecast 28 days ahead from each origin
   n_val_windows: 3     # 3 validation windows before the locked test window
   step: 28             # origins 28 days apart: windows don't overlap
-  exclude_mmdd: ["12-25"]   # Christmas: stores closed, never scored
+  # Month-days never scored, per dataset (D-026). M5 stores are closed on Christmas;
+  # electricity clients still use power that day, so nothing is excluded there.
+  exclude_mmdd:
+    m5: ["12-25"]
+    electricity: []
   # M5 uncertainty-track quantiles (median + 50/67/95/99% central intervals)
   quantiles: [0.005, 0.025, 0.165, 0.25, 0.5, 0.75, 0.835, 0.975, 0.995]
   # Aggregation levels scored for WRMSSE. [] = total. The 12 M5 levels are the default;

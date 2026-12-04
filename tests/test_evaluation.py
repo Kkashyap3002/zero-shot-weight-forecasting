@@ -186,8 +186,18 @@ def test_wspl_and_intervals_by_hand():
 # ---------------------------------------------------------------- whole window
 
 
-def test_score_window_end_to_end_skips_christmas():
-    cfg = BacktestConfig(horizon=3, quantiles=(0.1, 0.5, 0.9))
+def test_christmas_exclusion_is_per_dataset():
+    cfg = load_backtest_config("configs/backtest.yaml")
+    assert cfg.exclude_for("m5") == ("12-25",)
+    assert cfg.exclude_for("electricity") == ()  # clients still use power on Christmas
+    assert BacktestConfig().exclude_for("electricity") == ()
+
+
+def test_score_window_end_to_end_skips_excluded_day():
+    # The day is excluded through the config, so the rule is tested without M5 columns.
+    cfg = BacktestConfig(
+        horizon=3, quantiles=(0.1, 0.5, 0.9), exclude_mmdd={"electricity": ("12-25",)}
+    )
     df = _long({"a": [1.0, 3.0, 1.0, 3.0, 2.0, 0.0, 2.0]}, start="2015-12-20", sell_price=2.0)
     w = make_windows(df["ds"].max(), horizon=3, n_val_windows=0, step=3)[0]
     train, actual = split(df, w)
@@ -200,6 +210,9 @@ def test_score_window_end_to_end_skips_christmas():
     assert m["scored_rows"] == 2.0
     assert m["coverage_80"] == 1.0 and m["width_80"] == 3.0
     assert {"wspl", "mae", "rmse", "bias", "rmsse_total", "rmsse_unique_id"} <= set(m)
+    # With the default config, electricity scores Christmas like any other day.
+    default = score_window(train, actual, forecast, BacktestConfig(horizon=3), "electricity")
+    assert default["scored_rows"] == 3.0 and default["wrmsse"] > 0
 
 
 def test_score_window_rejects_incomplete_forecast():
@@ -226,7 +239,7 @@ def test_quantile_col_names():
 def test_plan_table_counts():
     df = pd.concat([_long({"a": [1.0] * 10}), _long({"b": [1.0] * 2}, start="2016-01-09")])
     windows = make_windows(df["ds"].max(), horizon=2, n_val_windows=1, step=2)
-    table = plan_table(df, windows, BacktestConfig(horizon=2, exclude_mmdd=()))
+    table = plan_table(df, windows, BacktestConfig(horizon=2, exclude_mmdd={}))
     assert table["window"].tolist() == ["val_1", "test"]
     assert table.loc[1, "series_launched_in_window"] == 1  # "b" starts in the test window
     assert table.loc[1, "scored_series"] == 1

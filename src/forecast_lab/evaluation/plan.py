@@ -13,10 +13,13 @@ from pathlib import Path
 import pandas as pd
 
 from forecast_lab.config import BacktestConfig, load_backtest_config, load_data_config
+from forecast_lab.data.prepared import load_sales, prepared_dir
 from forecast_lab.evaluation.splits import Window, drop_excluded_days, make_windows, split
 
 
-def plan_table(sales: pd.DataFrame, windows: list[Window], cfg: BacktestConfig) -> pd.DataFrame:
+def plan_table(
+    sales: pd.DataFrame, windows: list[Window], cfg: BacktestConfig, dataset: str = "m5"
+) -> pd.DataFrame:
     """One row per window: dates, rows and series used, and what is left out."""
     rows = []
     for w in windows:
@@ -25,7 +28,7 @@ def plan_table(sales: pd.DataFrame, windows: list[Window], cfg: BacktestConfig) 
         launched_inside = (
             sales.loc[in_window, "unique_id"].nunique() - actual["unique_id"].nunique()
         )
-        scored = drop_excluded_days(actual, cfg.exclude_mmdd)
+        scored = drop_excluded_days(actual, cfg.exclude_for(dataset))
         rows.append(
             {
                 "window": w.name,
@@ -59,22 +62,19 @@ def main(argv: list[str] | None = None) -> None:
     if args.subset:
         subset = data_cfg.subset.model_copy(update={"mode": args.subset})
         data_cfg = data_cfg.model_copy(update={"subset": subset})
-    tag = data_cfg.subset.tag if args.dataset == "m5" else "daily"
-    folder = Path(args.processed_dir) / args.dataset / tag
-    if not folder.is_dir():
-        raise SystemExit(f"{folder} not found: run `make prepare` first")
-    source = folder / "sales" if (folder / "sales").is_dir() else folder / "sales.parquet"
-    sales = pd.read_parquet(source, columns=["unique_id", "ds", "y"])
+    folder = prepared_dir(args.processed_dir, args.dataset, data_cfg)
+    tag = folder.name
+    sales = load_sales(folder, columns=["unique_id", "ds", "y"])
 
     windows = make_windows(sales["ds"].max(), cfg.horizon, cfg.n_val_windows, cfg.step)
-    table = plan_table(sales, windows, cfg)
+    table = plan_table(sales, windows, cfg, args.dataset)
     levels = ", ".join("+".join(k) if k else "total" for k in cfg.levels_for(args.dataset))
     lines = [
         f"# Backtest plan: {args.dataset} ({tag})",
         "",
         f"- Horizon {cfg.horizon} days; {cfg.n_val_windows} validation windows, "
         f"{cfg.step} days apart, then the locked test window.",
-        f"- Never scored (month-day): {', '.join(cfg.exclude_mmdd) or 'none'}",
+        f"- Never scored (month-day): {', '.join(cfg.exclude_for(args.dataset)) or 'none'}",
         f"- Point metric: WRMSSE over levels: {levels}",
         f"- Quantiles: {', '.join(f'{q:g}' for q in cfg.quantiles)}",
         "",

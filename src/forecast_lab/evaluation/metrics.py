@@ -45,6 +45,14 @@ def level_name(keys: tuple[str, ...]) -> str:
     return "+".join(keys) if keys else "total"
 
 
+def level_metric(name: str) -> str:
+    """MLflow-safe metric key for a level: ``"state_id+cat_id" -> "rmsse_state_id__cat_id"``.
+
+    MLflow allows only letters, digits and ``_ - . : /`` and spaces in metric names.
+    """
+    return "rmsse_" + name.replace("+", "__")
+
+
 # ---------------------------------------------------------------- building blocks
 
 
@@ -268,7 +276,8 @@ class WindowScorer:
             dataset: ``"m5"`` or ``"electricity"`` (picks the aggregation levels).
         """
         self.cfg = cfg
-        self.actual = drop_excluded_days(actual, cfg.exclude_mmdd).assign(
+        self.exclude = cfg.exclude_for(dataset)
+        self.actual = drop_excluded_days(actual, self.exclude).assign(
             unique_id=lambda d: d["unique_id"].astype(str)
         )
         self.stats = WindowStats.from_train(train, cfg.levels_for(dataset), cfg.horizon)
@@ -283,8 +292,15 @@ class WindowScorer:
         Returns:
             Flat metric dict, ready for ``mlflow.log_metrics``.
         """
+        return self.score_detail(forecast)[0]
+
+    def score_detail(self, forecast: pd.DataFrame) -> tuple[dict[str, float], pd.DataFrame]:
+        """Like :meth:`score`, plus RMSSE per item x store series (``unique_id, rmsse, weight``).
+
+        The per-series table lets reports break results down, e.g. by demand class.
+        """
         cfg = self.cfg
-        forecast = drop_excluded_days(forecast, cfg.exclude_mmdd)
+        forecast = drop_excluded_days(forecast, self.exclude)
         q_cols = [quantile_col(q) for q in cfg.quantiles]
         has_q = all(c in forecast.columns for c in q_cols)
         value_cols = ["y_hat", *(q_cols if has_q else [])]
@@ -296,7 +312,7 @@ class WindowScorer:
         err = scored["y"] - scored["y_hat"]
         metrics = {
             "wrmsse": point.wrmsse,
-            **{f"rmsse_{name}": v for name, v in point.by_level.items()},
+            **{level_metric(name): v for name, v in point.by_level.items()},
             "mae": float(err.abs().mean()),
             "rmse": float(np.sqrt((err**2).mean())),
             "bias": float(-err.mean()),  # > 0: forecasts too high on average
@@ -309,7 +325,7 @@ class WindowScorer:
                 pct = f"{row.nominal * 100:g}"
                 metrics[f"coverage_{pct}"] = row.coverage
                 metrics[f"width_{pct}"] = row.mean_width
-        return metrics
+        return metrics, point.bottom
 
 
 def score_window(

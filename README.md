@@ -4,7 +4,7 @@
 > well-tuned LightGBM global model, on which kinds of series, and how well calibrated are the
 > uncertainty intervals?
 
-Status: 🚧 **Phases 0-3 complete; Phase 4 code ready, waiting for its first real run.** Results, figures and findings will appear here only
+Status: 🚧 **Phases 0-4 complete; Phase 5 (baselines) code ready, waiting for its first real run.** Results, figures and findings will appear here only
 after they've been produced by logged MLflow runs.
 
 ## Roadmap
@@ -15,8 +15,8 @@ after they've been produced by logged MLflow runs.
 | 1 | Problem framing, M5 + debug dataset download | ✅ |
 | 2 | Wide→long, validation, intermittency stats | ✅ |
 | 3 | EDA → modelling decisions | ✅ (5% sample) |
-| 4 | Rolling-origin backtest + metrics (before any model) | 🔶 code + tests done; real run pending |
-| 5 | Baselines: naive, seasonal naive, MA, ETS/Theta | |
+| 4 | Rolling-origin backtest + metrics (before any model) | ✅ |
+| 5 | Baselines: naive, seasonal naive/mean, MA, SES, Croston-SBA, TSB, empirical quantiles (ETS/Theta next) | 🔶 code + tests done; real run pending |
 | 6 | LightGBM global model (direct vs recursive, Optuna, Tweedie) | |
 | 7 | DLinear | |
 | 8 | TimesFM zero-shot | |

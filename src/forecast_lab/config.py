@@ -218,7 +218,9 @@ class BacktestConfig(_StrictModel):
     horizon: int = Field(default=28, gt=0)
     n_val_windows: int = Field(default=3, ge=1)
     step: int = Field(default=28, gt=0)
-    exclude_mmdd: tuple[str, ...] = ("12-25",)  # stores closed: never scored
+    # Month-days never scored, per dataset. M5 stores close on Christmas; electricity
+    # clients still use power that day, so the rule is M5-only (D-026).
+    exclude_mmdd: dict[str, tuple[str, ...]] = Field(default_factory=lambda: {"m5": ("12-25",)})
     quantiles: tuple[float, ...] = M5_QUANTILES
     levels: dict[str, tuple[tuple[str, ...], ...]] = Field(default_factory=dict)
 
@@ -228,7 +230,38 @@ class BacktestConfig(_StrictModel):
             return self.levels[dataset]
         return M5_LEVELS if dataset == "m5" else ((), ("unique_id",))
 
+    def exclude_for(self, dataset: str) -> tuple[str, ...]:
+        """Month-days never scored for ``dataset`` (none if the dataset is not listed)."""
+        return self.exclude_mmdd.get(dataset, ())
+
 
 def load_backtest_config(path: str | Path = "configs/backtest.yaml") -> BacktestConfig:
     """Load and validate the ``backtest:`` section of the backtest config."""
     return BacktestConfig.model_validate(load_yaml(path).get("backtest", {}))
+
+
+# ---------------------------------------------------------------- Phase 5: baselines
+
+
+class BaselinesConfig(_StrictModel):
+    """Settings for the simple benchmark forecasts every later model must beat (Phase 5)."""
+
+    season_length: int = Field(default=7, gt=0)
+    moving_average_window: int = Field(default=28, gt=0)
+    seasonal_mean_weeks: int = Field(default=4, gt=0)
+    ses_alphas: tuple[float, ...] = (0.05, 0.1, 0.2, 0.3)
+    croston_alpha: float = Field(default=0.1, gt=0, le=1)
+    tsb_alpha: float = Field(default=0.1, gt=0, le=1)
+    tsb_beta: float = Field(default=0.1, gt=0, le=1)
+    empirical_window: int = Field(default=56, gt=0)
+
+
+class ModelsConfig(_StrictModel):
+    """The ``models:`` section of ``configs/models.yaml``. Later phases add their models."""
+
+    baselines: BaselinesConfig = BaselinesConfig()
+
+
+def load_models_config(path: str | Path = "configs/models.yaml") -> ModelsConfig:
+    """Load and validate the ``models:`` section of the models config."""
+    return ModelsConfig.model_validate(load_yaml(path).get("models", {}) or {})

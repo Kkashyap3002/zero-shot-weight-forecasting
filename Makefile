@@ -12,7 +12,8 @@ SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
 
 .DEFAULT_GOAL := help
 .PHONY: help setup lock lint format test cov check mlflow-check mlflow-ui \
-        data data-verify data-card prepare clean eda backtest-plan features train evaluate report clean-cache
+        data data-verify data-card prepare clean eda backtest-plan baselines features train evaluate report \
+        clean-cache
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -73,11 +74,14 @@ backtest-plan:  ## [Phase 4] Show backtest windows for the prepared data (no mod
 	$(RUN) python -m forecast_lab.evaluation.plan --dataset m5 $(SUBSET_ARG)
 	$(RUN) python -m forecast_lab.evaluation.plan --dataset electricity
 
+baselines:  ## [Phase 5] Backtest the 8 baselines on the validation windows, log to MLflow
+	$(RUN) python -m forecast_lab.pipeline.backtest --dataset $(DATASET) $(SUBSET_ARG)
+
 features:  ## [Phase 6] Build leakage-safe features
 	@echo "make features: not implemented yet (Phase 6)"; exit 1
 
-train:  ## [Phases 5-8] Backtest models
-	@echo "make train: not implemented yet (Phases 5-8)"; exit 1
+train:  ## [Phases 6-8] Backtest LightGBM / DLinear / TimesFM (baselines: `make baselines`)
+	@echo "make train: not implemented yet (Phases 6-8); for baselines run: make baselines"; exit 1
 
 evaluate:  ## [Phases 9-10] Intervals + comparison
 	@echo "make evaluate: not implemented yet (Phases 9-10)"; exit 1

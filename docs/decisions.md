@@ -140,3 +140,30 @@ numbers through `WindowScorer`, which also rejects forecasts that skip or duplic
 validation windows. Classes are used only to group results for reporting, never as a model
 input, so this does not leak into forecasts.
 
+## Phase 5: Baselines (2026-12-04)
+
+**D-026: Christmas is excluded from scoring for M5 only.**
+Walmart stores close on Dec 25; electricity clients still use power that day. Phase 4 applied
+the rule to both datasets, which dropped 370 real electricity rows from the test window.
+`exclude_mmdd` is now set per dataset in `configs/backtest.yaml`.
+
+**D-027: Eight baselines, all from a series' own history.**
+`naive`, `seasonal_naive` (same weekday last week), `moving_average` (28 days),
+`seasonal_mean` (same weekday over 4 weeks), `ses` (alpha picked per series from
+0.05/0.1/0.2/0.3 by one-step squared error), `croston_sba` and `tsb` (alpha 0.1, beta 0.1; for
+the 92% of M5 series that are intermittent or lumpy) and `empirical_quantiles` (the 9 M5
+quantiles of the last 56 days). Settings are fixed in `configs/models.yaml`, not tuned. They
+are written in numpy, so each forecast can be checked by hand in `tests/test_baselines.py`.
+
+**D-028: Baselines run on the 3 validation windows only.**
+`validation_windows()` drops the test window, and a test checks no forecast reaches it.
+One MLflow run per model and dataset logs the mean over windows plus every window's score.
+Every validation forecast is saved to `data/interim/forecasts/` for Phase 9.
+
+**D-029: Point baselines get prediction intervals in Phase 9, not here.**
+Only `empirical_quantiles` has quantiles now. Every point model (baselines, LightGBM, DLinear)
+will get conformal intervals the same way, so the interval comparison is fair.
+
+**Open: ETS and Theta.** Planned through `statsforecast` (AutoETS, AutoTheta) as a follow-up
+step, after checking its current API.
+
