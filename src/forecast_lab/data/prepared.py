@@ -40,3 +40,9 @@ def dataset_version(folder: Path) -> str:
     if not report.is_file():
         return "unknown"
     return str(json.loads(report.read_text(encoding="utf-8")).get("dataset_version", "unknown"))
+
+
+def load_calendar(folder: Path) -> pd.DataFrame | None:
+    """The prepared M5 calendar (events, SNAP), or ``None`` for datasets without one."""
+    path = folder / "calendar.parquet"
+    return pd.read_parquet(path) if path.is_file() else None

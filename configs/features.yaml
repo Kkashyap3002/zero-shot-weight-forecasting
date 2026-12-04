@@ -1,2 +1,16 @@
-# Phase 6: lags, rolling windows, calendar, price and event features.
-features: {}
+# Phase 6: features for the global models (LightGBM now, DLinear/others later).
+# Every feature of a target day t uses only days up to t - 28 (the forecast horizon), so one
+# model serves all 28 days of the horizon. Checked by tests/test_features.py.
+features:
+  lags: [28, 35, 42, 49, 56, 364]   # same weekday 4-8 weeks back, and 52 weeks back (yearly cycle)
+  rolling_windows: [7, 28, 56]      # trailing mean / std / zero-share ending on the anchor day
+  level_window: 56                  # series level, used only when scale_by_level is true
+  train_days: 730                   # last 2 years of target days per window
+  use_calendar: true
+  use_snap: true                    # own-state SNAP (EDA finding 3)
+  use_events: true                  # low expectations (EDA finding 4); ablate in Phase 10
+  use_price: true                   # past prices only (EDA finding 5)
+  use_yoy: true                     # recent level vs the same period a year earlier
+  scale_by_level:
+    m5: false
+    electricity: true               # clients differ by orders of magnitude (Phase 5 finding)

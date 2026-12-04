@@ -167,3 +167,57 @@ will get conformal intervals the same way, so the interval comparison is fair.
 **Open: ETS and Theta.** Planned through `statsforecast` (AutoETS, AutoTheta) as a follow-up
 step, after checking its current API.
 
+**D-030: Electricity baseline errors come from the yearly cycle, not from bad data (finding).**
+In all three validation windows (Sep to Dec 2014) usage is 8 to 13% below the 28 days before,
+on the autumn decline (Aug 6,674 to Dec 4,669 MWh/day). Every baseline looks back at most 56
+days, so all over-forecast. Only one client stopped (MT_223, Sep 2012; weight 0). One client,
+MT_362 (about 28% of all usage), causes about half the error in each window. No Phase 2 change
+is needed. This makes electricity a test of whether a model can see the yearly cycle.
+
+## Phase 6a: Global LightGBM, untuned (2026-12-04)
+
+**D-031: One global model, direct forecasting, every feature at least 28 days before its target.**
+For a target day *t* all features come from days up to *t* - 28 (the anchor day). One model then
+serves every day of the 28-day horizon and never feeds on its own predictions (EDA finding 7).
+Cost: the newest information behind a forecast is 28 days old, while a baseline such as
+`seasonal_mean` uses the most recent same weekdays (7 to 28 days back for the first week).
+**Hypothesis to test, not a result:** this may hurt LightGBM on the first days of the horizon.
+If so, step 6b considers a horizon-aware variant (features measured from the origin plus the
+horizon as a feature).
+
+**D-032: Leakage is prevented by construction and checked by test.**
+History sits in a dense matrix with the forecast days as NaN; every rolling statistic is a
+cumulative sum along the day axis, so the value at column *e* only depends on columns up to *e*.
+`tests/test_features.py` overwrites everything after the anchor day with random numbers and
+requires every feature to stay identical, and `Panel.from_long` raises `LeakageError` for history
+past the origin. A runner test poisons the whole test window and requires unchanged forecasts.
+
+**D-033: Features.**
+Same-weekday lags (28/35/42/49/56 days) and a 364-day lag; the 4-week same-weekday mean
+(the input of the best baseline); trailing mean, std and zero-share over 7/28/56 days; days
+since last sale; series age; recent level versus a year earlier (full 28-day windows only);
+weekday, day of month, month, day of year; own-state SNAP; event type and flag; price on the
+anchor day and relative to its 56-day mean; store, state, category, department. No item id (too
+many levels, easy to overfit). Every group can be switched off in `configs/features.yaml`, so
+Phase 10 ablations are config changes.
+
+**D-034: Price uses past information only.**
+EDA finding 5 asked for past prices. The model sees the price as it was on the anchor day, not
+the planned price of the target day. A "known future price" variant is a candidate ablation.
+
+**D-035: Tweedie loss, fixed starting parameters, no tuning in step 6a.**
+`tweedie` with variance power 1.2, 400 rounds, learning rate 0.05, 63 leaves, 100 minimum rows
+per leaf, 80% feature and row sampling, L2 = 1, seed 42, `deterministic` and `force_row_wise` on.
+Training uses the last 730 target days of each window and drops Christmas targets for M5.
+These are sensible defaults chosen before seeing any result. Optuna tuning (step 6b) will search
+on the validation windows only.
+
+**D-036: Electricity is modelled on a relative scale.**
+Clients differ by orders of magnitude (MT_362 alone is about 28% of the total). For datasets with
+`scale_by_level: true` the target and all level-dependent features are divided by the series'
+trailing 56-day mean at the anchor day, and forecasts are multiplied back. M5 stays on raw counts.
+
+**D-037: LightGBM predictions are checked for being on the unit scale.**
+The LightGBM docs do not state whether `predict` returns raw or transformed values for Tweedie.
+The wrapper asks for `raw_score=False` and raises if a log-link objective returns negatives.
+

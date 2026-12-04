@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class _StrictModel(BaseModel):
@@ -256,12 +256,101 @@ class BaselinesConfig(_StrictModel):
     empirical_window: int = Field(default=56, gt=0)
 
 
+class LightGBMConfig(_StrictModel):
+    """Fixed starting parameters for the global LightGBM model (Phase 6a, untuned).
+
+    Names follow LightGBM's own parameter names (checked against the 4.7.0 docs). Tuning
+    with Optuna comes in step 6b and will write its result here.
+    """
+
+    objective: Literal["tweedie", "poisson", "regression"] = "tweedie"
+    tweedie_variance_power: float = Field(default=1.2, ge=1.0, lt=2.0)  # 1 = Poisson, 2 = Gamma
+    num_boost_round: int = Field(default=400, gt=0)
+    learning_rate: float = Field(default=0.05, gt=0)
+    num_leaves: int = Field(default=63, gt=1)
+    min_data_in_leaf: int = Field(default=100, ge=1)
+    feature_fraction: float = Field(default=0.8, gt=0, le=1)
+    bagging_fraction: float = Field(default=0.8, gt=0, le=1)
+    bagging_freq: int = Field(default=1, ge=0)
+    lambda_l2: float = Field(default=1.0, ge=0)
+    max_bin: int = Field(default=255, gt=1)
+    seed: int = Field(default=42, ge=0)
+    num_threads: int = Field(default=0, ge=0)  # 0 = LightGBM's default (all cores)
+
+    def params(self) -> dict[str, Any]:
+        """The parameter dict passed to ``lightgbm.train`` (rounds are passed separately)."""
+        params: dict[str, Any] = {
+            "objective": self.objective,
+            "learning_rate": self.learning_rate,
+            "num_leaves": self.num_leaves,
+            "min_data_in_leaf": self.min_data_in_leaf,
+            "feature_fraction": self.feature_fraction,
+            "bagging_fraction": self.bagging_fraction,
+            "bagging_freq": self.bagging_freq,
+            "lambda_l2": self.lambda_l2,
+            "max_bin": self.max_bin,
+            "seed": self.seed,
+            "num_threads": self.num_threads,
+            "deterministic": True,  # same data + same params -> same model
+            "force_row_wise": True,  # needed for deterministic=True on CPU
+            "verbosity": -1,
+        }
+        if self.objective == "tweedie":
+            params["tweedie_variance_power"] = self.tweedie_variance_power
+        return params
+
+
 class ModelsConfig(_StrictModel):
     """The ``models:`` section of ``configs/models.yaml``. Later phases add their models."""
 
     baselines: BaselinesConfig = BaselinesConfig()
+    lightgbm: LightGBMConfig = LightGBMConfig()
 
 
 def load_models_config(path: str | Path = "configs/models.yaml") -> ModelsConfig:
     """Load and validate the ``models:`` section of the models config."""
     return ModelsConfig.model_validate(load_yaml(path).get("models", {}) or {})
+
+
+# ---------------------------------------------------------------- Phase 6: features
+
+
+class FeaturesConfig(_StrictModel):
+    """Which features the global models see (Phase 6). Every group can be switched off.
+
+    All features of a target day *t* come from days up to ``t - anchor_lag`` (the anchor day,
+    set to the forecast horizon), so one model serves every day of the horizon without ever
+    using its own earlier predictions. The group switches make later ablations a config change.
+    """
+
+    lags: tuple[int, ...] = (28, 35, 42, 49, 56, 364)  # days before the target day
+    rolling_windows: tuple[int, ...] = (7, 28, 56)  # trailing windows ending on the anchor day
+    level_window: int = Field(default=56, gt=0)  # window for the series level (scaled mode)
+    train_days: int = Field(default=730, gt=0)  # target days per window used for training
+    use_calendar: bool = True  # weekday, day of month, month, day of year
+    use_snap: bool = True  # own-state SNAP flag (M5)
+    use_events: bool = True  # event type and event flag (M5)
+    use_price: bool = True  # price on the anchor day and relative to its recent mean (M5)
+    use_yoy: bool = True  # recent level versus the same period a year earlier
+    # Divide target and level-dependent features by the series' recent level. Helps when series
+    # differ by orders of magnitude (electricity); off for M5 where counts are small.
+    scale_by_level: dict[str, bool] = Field(
+        default_factory=lambda: {"m5": False, "electricity": True}
+    )
+
+    @model_validator(mode="after")
+    def _check(self) -> FeaturesConfig:
+        if not self.lags or min(self.lags) < 1:
+            raise ValueError("lags must be positive days")
+        if not self.rolling_windows or min(self.rolling_windows) < 1:
+            raise ValueError("rolling_windows must be positive days")
+        return self
+
+    def scaled(self, dataset: str) -> bool:
+        """Whether ``dataset`` uses level scaling."""
+        return self.scale_by_level.get(dataset, False)
+
+
+def load_features_config(path: str | Path = "configs/features.yaml") -> FeaturesConfig:
+    """Load and validate the ``features:`` section of the features config."""
+    return FeaturesConfig.model_validate(load_yaml(path).get("features", {}) or {})
