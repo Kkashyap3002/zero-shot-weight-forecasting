@@ -4,7 +4,7 @@
 > well-tuned LightGBM global model, on which kinds of series, and how well calibrated are the
 > uncertainty intervals?
 
-Status: 🚧 **Phases 0-5 complete (8 baselines); Phase 6a (untuned LightGBM) code ready, waiting for its first real run.** Results, figures and findings will appear here only
+Status: 🚧 **Phases 0-5 complete; Phase 6a done (untuned LightGBM, validation WRMSSE 0.7321 vs best baseline 0.8347); Phase 6b (tuning) code ready.** Results, figures and findings will appear here only
 after they've been produced by logged MLflow runs.
 
 ## Roadmap
@@ -17,7 +17,7 @@ after they've been produced by logged MLflow runs.
 | 3 | EDA → modelling decisions | ✅ (5% sample) |
 | 4 | Rolling-origin backtest + metrics (before any model) | ✅ |
 | 5 | Baselines: naive, seasonal naive/mean, MA, SES, Croston-SBA, TSB, empirical quantiles (ETS/Theta/yearly still open) | ✅ |
-| 6 | LightGBM global model: 6a untuned (direct, Tweedie), 6b Optuna tuning | 🔶 6a code + tests done; real run pending |
+| 6 | LightGBM global model: 6a untuned (direct, Tweedie) ✅, 6b Optuna tuning + error by forecast week | 🔶 6b code + tests done; real run pending |
 | 7 | DLinear | |
 | 8 | TimesFM zero-shot | |
 | 9 | Conformal intervals (split + adaptive) | |
@@ -29,6 +29,7 @@ after they've been produced by logged MLflow runs.
 
 Requires [uv](https://docs.astral.sh/uv/getting-started/installation/) and `make`.
 On Windows, use **WSL2** (recommended) or Git Bash with `make` installed.
+LightGBM needs the OpenMP runtime: on Ubuntu/WSL run `apt-get install -y libgomp1` once.
 
 ```bash
 uv python install 3.11       # uv reads .python-version
@@ -47,6 +48,16 @@ Prepare and explore (Phases 2-3):
 make prepare              # validated Parquet for M5 (5% subset) + electricity -> data/processed/
 make eda                  # reports/eda_m5_<subset>.md + figures
 make prepare SUBSET=full  # all 30,490 M5 series, when you're ready
+```
+
+Backtest models on the validation windows (Phases 5-6, results logged to MLflow):
+
+```bash
+make backtest-plan       # show the windows
+make baselines           # 8 baselines
+make lightgbm            # global LightGBM, untuned
+make horizon             # error by forecast week, from the saved forecasts
+make tune                # Optuna search (resumable), then the tuned run
 ```
 
 `make help` lists every target. Pipeline stage targets that aren't built yet (`features`, `train`, `evaluate`, `report`) exit

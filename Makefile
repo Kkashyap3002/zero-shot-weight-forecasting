@@ -12,8 +12,8 @@ SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
 
 .DEFAULT_GOAL := help
 .PHONY: help setup lock lint format test cov check mlflow-check mlflow-ui \
-        data data-verify data-card prepare clean eda backtest-plan baselines lightgbm features train evaluate \
-        report clean-cache
+        data data-verify data-card prepare clean eda backtest-plan baselines lightgbm horizon tune \
+        lightgbm-tuned features train evaluate report clean-cache
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -79,6 +79,16 @@ baselines:  ## [Phase 5] Backtest the 8 baselines on the validation windows, log
 
 lightgbm:  ## [Phase 6a] Backtest the global LightGBM model on the validation windows, log to MLflow
 	$(RUN) python -m forecast_lab.pipeline.lgbm_backtest --dataset $(DATASET) $(SUBSET_ARG)
+
+horizon:  ## [Phase 6b] Error by forecast week (days 1-7 ... 22-28) from the saved forecasts
+	$(RUN) python -m forecast_lab.pipeline.horizon --dataset $(DATASET) $(SUBSET_ARG)
+
+tune:  ## [Phase 6b] Optuna search on val_3+val_2 (resumable), then the tuned run on all windows
+	$(RUN) python -m forecast_lab.pipeline.tune_lgbm --dataset m5 $(SUBSET_ARG)
+
+lightgbm-tuned:  ## [Phase 6b] Rerun the tuned settings from configs/lightgbm_tuned.yaml
+	$(RUN) python -m forecast_lab.pipeline.lgbm_backtest --dataset m5 $(SUBSET_ARG) \
+		--models-config configs/lightgbm_tuned.yaml --model-name lightgbm_tuned
 
 features:  ## [Phase 6] Features are built inside `make lightgbm`, one set per backtest window
 	@echo "features are built per window inside: make lightgbm"; exit 1

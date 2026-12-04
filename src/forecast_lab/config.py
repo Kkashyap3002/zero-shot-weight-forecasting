@@ -300,11 +300,28 @@ class LightGBMConfig(_StrictModel):
         return params
 
 
+class TuningConfig(_StrictModel):
+    """Optuna search for LightGBM (Phase 6b).
+
+    Trials are scored on ``tune_windows`` only. Every other validation window is a held-out
+    check: if the tuned model doesn't also beat the untuned one there, the tuning fitted noise.
+    The test window is never used.
+    """
+
+    n_trials: int = Field(default=20, gt=0)  # total, including trial 0 = the untuned settings
+    tune_windows: tuple[str, ...] = ("val_3", "val_2")
+    seed: int = Field(default=42, ge=0)
+    n_startup_trials: int = Field(default=6, ge=1)  # random trials before TPE takes over
+    prune_after_trials: int = Field(default=5, ge=0)  # MedianPruner startup trials
+    storage: str = "sqlite:///optuna.db"  # resumable: rerunning continues the same study
+
+
 class ModelsConfig(_StrictModel):
     """The ``models:`` section of ``configs/models.yaml``. Later phases add their models."""
 
     baselines: BaselinesConfig = BaselinesConfig()
     lightgbm: LightGBMConfig = LightGBMConfig()
+    lightgbm_tuning: TuningConfig = TuningConfig()
 
 
 def load_models_config(path: str | Path = "configs/models.yaml") -> ModelsConfig:

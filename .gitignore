@@ -24,6 +24,11 @@ data/**
 
 # MLflow (SQLite backend + local artifacts)
 mlflow.db
+# Optuna study (Phase 6b); rerun `make tune` to resume or rebuild it
+optuna.db
+optuna.db-journal
+# Logs of long background runs, e.g. `nohup make tune > tune.log`
+*.log
 mlartifacts/
 mlruns/
 

@@ -24,6 +24,7 @@ import pandas as pd
 
 from forecast_lab.config import (
     BacktestConfig,
+    DataConfig,
     FeaturesConfig,
     LightGBMConfig,
     config_hash,
@@ -44,7 +45,7 @@ from forecast_lab.data.prepared import (
 )
 from forecast_lab.evaluation.metrics import WindowScorer
 from forecast_lab.evaluation.splits import split
-from forecast_lab.features.lags import window_data
+from forecast_lab.features.lags import WindowData, window_data
 from forecast_lab.models import lightgbm_model
 from forecast_lab.pipeline.backtest import (
     M5_COLUMNS,
@@ -58,6 +59,27 @@ from forecast_lab.pipeline.backtest import (
 MODEL_NAME = "lightgbm"
 
 
+def predict_frame(
+    booster: Any, data: WindowData, lgb_cfg: LightGBMConfig, scored_ids: set[str]
+) -> pd.DataFrame:
+    """Forecast the window's 28 days in units, for the series that are scored."""
+    pred = lightgbm_model.predict(booster, data.predict, lgb_cfg)
+    if data.predict_level is not None:  # scaled mode: back to units
+        level = np.where(data.predict_level > 0, data.predict_level, 0.0)
+        pred = pred * np.nan_to_num(level, nan=0.0)
+    frame = pd.DataFrame({"unique_id": data.predict_ids, "ds": data.predict_dates, "y_hat": pred})
+    return frame.loc[frame["unique_id"].isin(scored_ids)].reset_index(drop=True)
+
+
+def load_inputs(
+    processed_dir: str | Path, dataset: str, data_cfg: DataConfig
+) -> tuple[Path, pd.DataFrame, pd.DataFrame, pd.DataFrame | None]:
+    """Prepared folder, sales, series table and calendar of one dataset."""
+    folder = prepared_dir(processed_dir, dataset, data_cfg)
+    columns = [*M5_COLUMNS, "sell_price"] if dataset == "m5" else ["unique_id", "ds", "y"]
+    return folder, load_sales(folder, columns=columns), load_series(folder), load_calendar(folder)
+
+
 def run_lightgbm(
     sales: pd.DataFrame,
     series: pd.DataFrame,
@@ -68,6 +90,7 @@ def run_lightgbm(
     dataset: str,
     log: bool = True,
     trainer: Callable[..., Any] | None = None,
+    name: str = MODEL_NAME,
 ) -> tuple[ModelResult, dict[str, pd.Series]]:
     """Train, forecast and score LightGBM on every validation window.
 
@@ -81,6 +104,7 @@ def run_lightgbm(
         dataset: ``"m5"`` or ``"electricity"``.
         log: Print progress.
         trainer: Replaces :func:`lightgbm_model.train_booster` (used by tests).
+        name: Model name used for forecasts, reports and MLflow (``lightgbm_tuned`` in 6b).
 
     Returns:
         The model's :class:`ModelResult` and its feature importance per window.
@@ -89,7 +113,7 @@ def run_lightgbm(
     scaled = feat_cfg.scaled(dataset)
     exclude = cfg.exclude_for(dataset)
     needed = ["unique_id", "ds", "y", *(["sell_price"] if "sell_price" in sales else [])]
-    result = ModelResult(MODEL_NAME)
+    result = ModelResult(name)
     importances: dict[str, pd.Series] = {}
 
     for window in validation_windows(sales, cfg):
@@ -114,14 +138,7 @@ def run_lightgbm(
         booster = train_fn(data.train, data.train_target, lgb_cfg)
         fit_seconds = time.perf_counter() - t1
 
-        pred = lightgbm_model.predict(booster, data.predict, lgb_cfg)
-        if data.predict_level is not None:  # scaled mode: back to units
-            level = np.where(data.predict_level > 0, data.predict_level, 0.0)
-            pred = pred * np.nan_to_num(level, nan=0.0)
-        frame = pd.DataFrame(
-            {"unique_id": data.predict_ids, "ds": data.predict_dates, "y_hat": pred}
-        )
-        frame = frame.loc[frame["unique_id"].isin(scored_ids)].reset_index(drop=True)
+        frame = predict_frame(booster, data, lgb_cfg, scored_ids)
 
         metrics, bottom = scorer.score_detail(frame)
         metrics |= {
@@ -147,10 +164,24 @@ def run_lightgbm(
 # ---------------------------------------------------------------- report
 
 
-def load_baselines(reports_dir: Path, dataset: str, tag: str) -> dict[str, Any] | None:
-    """The saved Phase 5 results (``reports/baselines_<dataset>_<tag>.json``), if present."""
-    path = reports_dir / f"baselines_{dataset}_{tag}.json"
-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+def load_baselines(
+    reports_dir: Path, dataset: str, tag: str, name: str = MODEL_NAME
+) -> dict[str, Any] | None:
+    """Saved results to compare against, or ``None`` if none are saved.
+
+    These are the Phase 5 baselines and, when reporting a variant such as ``lightgbm_tuned``,
+    the untuned LightGBM of step 6a.
+    """
+    models: dict[str, Any] = {}
+    sources = [f"baselines_{dataset}_{tag}.json"]
+    if name != MODEL_NAME:
+        sources.append(f"{MODEL_NAME}_{dataset}_{tag}.json")
+    for source in sources:
+        path = reports_dir / source
+        if path.is_file():
+            models |= json.loads(path.read_text(encoding="utf-8"))["models"]
+    models.pop(name, None)
+    return {"models": models} if models else None
 
 
 def _level_means(mean: dict[str, float]) -> dict[str, float]:
@@ -180,8 +211,8 @@ def comparison_tables(
     """
     windows = list(result.by_window)
     own = result.mean_metrics()
-    rows = {MODEL_NAME: _headline_row(own, result.by_window)}
-    levels = {MODEL_NAME: _level_means(own)}
+    rows = {result.name: _headline_row(own, result.by_window)}
+    levels = {result.name: _level_means(own)}
     if baselines:
         models = baselines["models"]
         for name, info in models.items():
@@ -208,17 +239,18 @@ def write_report(
     """Write ``reports/lightgbm_<dataset>_<tag>.md|json``. Numbers only, no conclusions."""
     windows = list(result.by_window)
     head, levels = comparison_tables(result, baselines)
-    classes = class_table({MODEL_NAME: result}, series)
+    classes = class_table({result.name: result}, series)
     share = pd.DataFrame(importances).mean(axis=1).sort_values(ascending=False)
     top = share.head(15).to_frame("mean gain share")
     own = result.mean_metrics()
     note = (
-        "Baseline rows come from the saved Phase 5 report: same windows, same scorer."
+        "Other rows come from saved reports (Phase 5 baselines, and step 6a LightGBM for "
+        "variants): same windows, same scorer."
         if baselines
         else "No Phase 5 report found, so there are no baseline rows. Run `make baselines`."
     )
     lines = [
-        f"# LightGBM (untuned, step 6a): {dataset} ({tag})",
+        f"# {result.name}: {dataset} ({tag})",
         "",
         "Validation windows only; the test window stays locked until Phase 10.",
         "",
@@ -247,13 +279,13 @@ def write_report(
         "",
     ]
     reports_dir.mkdir(parents=True, exist_ok=True)
-    stem = reports_dir / f"lightgbm_{dataset}_{tag}"
+    stem = reports_dir / f"{result.name}_{dataset}_{tag}"
     payload = {
         "dataset": dataset,
         "subset": tag,
         "provenance": provenance,
         "windows": windows,
-        "models": {MODEL_NAME: {"mean": own, "by_window": result.by_window}},
+        "models": {result.name: {"mean": own, "by_window": result.by_window}},
         "importance": share.round(6).to_dict(),
     }
     stem.with_suffix(".json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
@@ -279,13 +311,13 @@ def log_to_mlflow(
     project = load_project_config(project_base)
     tags = {
         "stage": "backtest",
-        "phase": "6a",
-        "model": MODEL_NAME,
+        "phase": "6a" if result.name == MODEL_NAME else "6b",
+        "model": result.name,
         "model_family": "gbm",
         "dataset": dataset,
         "subset": tag,
     }
-    with tracked_run(f"{MODEL_NAME}-{dataset}", project.tracking, raw_cfg, version, tags) as run:
+    with tracked_run(f"{result.name}-{dataset}", project.tracking, raw_cfg, version, tags) as run:
         mlflow.log_params({f"lightgbm.{k}": v for k, v in raw_cfg["models"]["lightgbm"].items()})
         mlflow.log_params({f"features.{k}": str(v) for k, v in raw_cfg["features"].items()})
         mlflow.log_metrics(result.mean_metrics())
@@ -293,7 +325,7 @@ def log_to_mlflow(
             mlflow.log_metrics({f"{k}_{window}": v for k, v in metrics.items()})
         mlflow.log_metric("total_seconds", result.seconds)
         mlflow.log_artifact(str(report))
-        importance_csv = report.with_name(f"lightgbm_{dataset}_{tag}_importance.csv")
+        importance_csv = report.with_name(f"{result.name}_{dataset}_{tag}_importance.csv")
         pd.DataFrame(importances).to_csv(importance_csv)
         mlflow.log_artifact(str(importance_csv))
         return run.info.run_id
@@ -315,6 +347,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--processed-dir", default="data/processed")
     parser.add_argument("--forecasts-dir", default="data/interim/forecasts")
     parser.add_argument("--reports-dir", default="reports")
+    parser.add_argument("--model-name", default=MODEL_NAME, help="e.g. lightgbm_tuned")
     parser.add_argument("--no-track", action="store_true", help="skip MLflow logging")
     args = parser.parse_args(argv)
 
@@ -341,35 +374,34 @@ def main(argv: list[str] | None = None) -> None:
     for dataset in ("m5", "electricity"):
         if args.dataset not in (dataset, "all"):
             continue
-        folder = prepared_dir(args.processed_dir, dataset, data_cfg)
+        folder, sales, series, calendar = load_inputs(args.processed_dir, dataset, data_cfg)
         tag = folder.name
-        columns = [*M5_COLUMNS, "sell_price"] if dataset == "m5" else ["unique_id", "ds", "y"]
-        sales = load_sales(folder, columns=columns)
-        series = load_series(folder)
-        calendar = load_calendar(folder)
         version = dataset_version(folder)
         provenance = {"dataset_version": version, "config_hash": config_hash(raw_cfg)}
 
         started = time.perf_counter()
-        result, importances = run_lightgbm(sales, series, calendar, cfg, feat_cfg, lgb_cfg, dataset)
+        result, importances = run_lightgbm(
+            sales, series, calendar, cfg, feat_cfg, lgb_cfg, dataset, name=args.model_name
+        )
+        reference = load_baselines(reports, dataset, tag, args.model_name)
         report = write_report(
             result,
             importances,
             series,
-            load_baselines(reports, dataset, tag),
+            reference,
             dataset,
             tag,
             provenance,
             reports,
         )
-        save_forecasts({MODEL_NAME: result}, Path(args.forecasts_dir) / dataset / tag)
+        save_forecasts({result.name: result}, Path(args.forecasts_dir) / dataset / tag)
         print(f"[{dataset}] wrote {report} in {time.perf_counter() - started:.0f}s")
         if not args.no_track:
             run_id = log_to_mlflow(
                 result, importances, raw_cfg, Path(args.base_config), version, dataset, tag, report
             )
-            print(f"[{dataset}] logged MLflow run {run_id} (stage=backtest, phase=6a)")
-        head, _ = comparison_tables(result, load_baselines(reports, dataset, tag))
+            print(f"[{dataset}] logged MLflow run {run_id} ({result.name}, stage=backtest)")
+        head, _ = comparison_tables(result, reference)
         print(head.round(4).to_string())
 
 

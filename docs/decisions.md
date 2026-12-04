@@ -221,3 +221,28 @@ trailing 56-day mean at the anchor day, and forecasts are multiplied back. M5 st
 The LightGBM docs do not state whether `predict` returns raw or transformed values for Tweedie.
 The wrapper asks for `raw_score=False` and raises if a log-link objective returns negatives.
 
+## Phase 6b: Tuning and error by forecast week (2026-12-04)
+
+**D-038: LightGBM uses 4 threads, the number of physical cores.**
+Measured on the dev machine (4 cores, 2 threads each): 100 rounds took 32 s with 4 threads and
+61 s with 8. Memory was not the cause (peak 1.5 GB of 7.8 GB, swap unchanged). Feature building
+time varied between runs (15 s to 95 s for the same window) without swapping, which points to
+other load on the machine; it matters little because features are built once per window.
+
+**D-039: Optuna tunes on val_3 and val_2; val_1 is a held-out check.**
+Each trial trains on both tuning windows and is scored by their mean WRMSSE. Trial 0 is the
+untuned 6a settings. TPE sampler (seed 42, 6 random start trials), median pruning after the
+first window once 5 trials have finished, 20 trials in total. The study lives in `optuna.db`
+and resumes when `make tune` is rerun. The best settings go to `configs/lightgbm_tuned.yaml`
+and run on all three windows as `lightgbm_tuned`. If the tuned model does not also beat the
+untuned one on val_1, the search fitted noise in two windows and the untuned settings stay.
+Search space: learning rate 0.02-0.2 (log), 200-600 rounds, 15-255 leaves (log), 20-1000
+minimum rows per leaf (log), feature and row sampling 0.5-1.0, L2 0.001-10 (log), Tweedie
+power 1.05-1.6. Every range contains the untuned value. Electricity is not tuned: it is the
+debug dataset, and its windows sit on one seasonal decline that tuning could easily overfit.
+
+**D-040: Error by forecast week tests the 28-day-old-information hypothesis (D-031).**
+`make horizon` rescores the saved validation forecasts on days 1-7, 8-14, 15-21 and 22-28 with
+the full window's scales and weights. No model is retrained. A horizon-aware LightGBM variant
+is built only if LightGBM loses its lead over `seasonal_mean` in the first week.
+

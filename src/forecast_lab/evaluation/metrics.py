@@ -23,6 +23,7 @@ Scales and weights use the training part of each window only, never the days bei
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 from typing import Literal
 
@@ -281,6 +282,16 @@ class WindowScorer:
             unique_id=lambda d: d["unique_id"].astype(str)
         )
         self.stats = WindowStats.from_train(train, cfg.levels_for(dataset), cfg.horizon)
+
+    def restricted(self, days: pd.DatetimeIndex) -> WindowScorer:
+        """A scorer for some of the window's days only, e.g. the first forecast week.
+
+        Scales and weights are shared with this scorer (they come from the training part), so
+        scores of different day subsets are directly comparable.
+        """
+        clone = copy.copy(self)
+        clone.actual = self.actual.loc[self.actual["ds"].isin(days)]
+        return clone
 
     def score(self, forecast: pd.DataFrame) -> dict[str, float]:
         """Score one forecast.
