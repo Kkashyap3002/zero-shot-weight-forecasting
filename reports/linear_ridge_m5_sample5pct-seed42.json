@@ -1,0 +1,111 @@
+{
+  "dataset": "m5",
+  "subset": "sample5pct-seed42",
+  "provenance": {
+    "dataset_version": "m5-raw-838f4674ff33",
+    "config_hash": "742df50c9bac"
+  },
+  "windows": [
+    "val_3",
+    "val_2",
+    "val_1"
+  ],
+  "setting": {
+    "lookback": 364,
+    "weighting": "level",
+    "alpha": 0.001
+  },
+  "tune_windows": [
+    "val_3",
+    "val_2"
+  ],
+  "models": {
+    "linear_ridge": {
+      "mean": {
+        "wrmsse": 0.8427810042486042,
+        "rmsse_total": 0.774738722595325,
+        "rmsse_state_id": 0.8153939213747771,
+        "rmsse_store_id": 0.8832215403486199,
+        "rmsse_cat_id": 0.8060246036892084,
+        "rmsse_dept_id": 0.83327675613726,
+        "rmsse_state_id__cat_id": 0.848134487004902,
+        "rmsse_state_id__dept_id": 0.8552142726642611,
+        "rmsse_store_id__cat_id": 0.8905221380514909,
+        "rmsse_store_id__dept_id": 0.8884851145810154,
+        "rmsse_item_id": 0.8366615284946466,
+        "rmsse_item_id__state_id": 0.8405326979830021,
+        "rmsse_unique_id": 0.8411662680587431,
+        "mae": 0.9961094669649647,
+        "rmse": 2.067473722751066,
+        "bias": -0.05221866042297477,
+        "unscorable_series": 0.0,
+        "fit_seconds": 34.85205137832478
+      },
+      "by_window": {
+        "val_3": {
+          "wrmsse": 0.8549920427097817,
+          "rmsse_total": 0.8175585407946584,
+          "rmsse_state_id": 0.8349883110051026,
+          "rmsse_store_id": 0.8804446766103212,
+          "rmsse_cat_id": 0.8555921304967748,
+          "rmsse_dept_id": 0.8687543125486274,
+          "rmsse_state_id__cat_id": 0.8719752301980425,
+          "rmsse_state_id__dept_id": 0.8692394711450234,
+          "rmsse_store_id__cat_id": 0.8739477866997736,
+          "rmsse_store_id__dept_id": 0.8817448650807905,
+          "rmsse_item_id": 0.8344229235488207,
+          "rmsse_item_id__state_id": 0.8349354989951875,
+          "rmsse_unique_id": 0.8363007653942565,
+          "mae": 0.987335549937532,
+          "rmse": 1.9777859533565922,
+          "bias": -0.09582562668452235,
+          "unscorable_series": 0.0,
+          "scored_rows": 42560.0,
+          "fit_seconds": 33.02677507797489
+        },
+        "val_2": {
+          "wrmsse": 0.8328893388555337,
+          "rmsse_total": 0.6903487284182256,
+          "rmsse_state_id": 0.7648557426127707,
+          "rmsse_store_id": 0.917125362481735,
+          "rmsse_cat_id": 0.7380836309829321,
+          "rmsse_dept_id": 0.7784080267423428,
+          "rmsse_state_id__cat_id": 0.8238336488896439,
+          "rmsse_state_id__dept_id": 0.842932540365624,
+          "rmsse_store_id__cat_id": 0.9330501500445549,
+          "rmsse_store_id__dept_id": 0.9148913419504086,
+          "rmsse_item_id": 0.8595190201251552,
+          "rmsse_item_id__state_id": 0.8653174595896814,
+          "rmsse_unique_id": 0.8663064140633304,
+          "mae": 1.0106755826382212,
+          "rmse": 2.2262342441602034,
+          "bias": -0.008089458137608243,
+          "unscorable_series": 0.0,
+          "scored_rows": 42560.0,
+          "fit_seconds": 36.23006109101698
+        },
+        "val_1": {
+          "wrmsse": 0.8404616311804974,
+          "rmsse_total": 0.8163088985730907,
+          "rmsse_state_id": 0.8463377105064578,
+          "rmsse_store_id": 0.8520945819538034,
+          "rmsse_cat_id": 0.8243980495879183,
+          "rmsse_dept_id": 0.8526679291208099,
+          "rmsse_state_id__cat_id": 0.8485945819270195,
+          "rmsse_state_id__dept_id": 0.8534708064821358,
+          "rmsse_store_id__cat_id": 0.8645684774101441,
+          "rmsse_store_id__dept_id": 0.8688191367118467,
+          "rmsse_item_id": 0.816042641809964,
+          "rmsse_item_id__state_id": 0.8213451353641374,
+          "rmsse_unique_id": 0.8208916247186422,
+          "mae": 0.9903172683191412,
+          "rmse": 1.9984009707364012,
+          "bias": -0.05274089644679375,
+          "unscorable_series": 0.0,
+          "scored_rows": 42560.0,
+          "fit_seconds": 35.29931796598248
+        }
+      }
+    }
+  }
+}

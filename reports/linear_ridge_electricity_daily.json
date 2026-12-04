@@ -1,0 +1,71 @@
+{
+  "dataset": "electricity",
+  "subset": "daily",
+  "provenance": {
+    "dataset_version": "electricity-raw-dd81e1381728",
+    "config_hash": "742df50c9bac"
+  },
+  "windows": [
+    "val_3",
+    "val_2",
+    "val_1"
+  ],
+  "setting": {
+    "lookback": 364,
+    "weighting": "level",
+    "alpha": 1.0
+  },
+  "tune_windows": [
+    "val_3",
+    "val_2"
+  ],
+  "models": {
+    "linear_ridge": {
+      "mean": {
+        "wrmsse": 1.4532484214239412,
+        "rmsse_total": 1.6068622474506717,
+        "rmsse_unique_id": 1.2996345953972106,
+        "mae": 1236.8726108258477,
+        "rmse": 9938.849063003183,
+        "bias": 222.73548067554694,
+        "unscorable_series": 0.0,
+        "fit_seconds": 11.056354067307742
+      },
+      "by_window": {
+        "val_3": {
+          "wrmsse": 1.132540506840146,
+          "rmsse_total": 1.1998318744601024,
+          "rmsse_unique_id": 1.0652491392201897,
+          "mae": 1031.414253382913,
+          "rmse": 6537.928796847317,
+          "bias": -235.39754994868343,
+          "unscorable_series": 0.0,
+          "scored_rows": 10360.0,
+          "fit_seconds": 10.792254030006006
+        },
+        "val_2": {
+          "wrmsse": 1.529191417650436,
+          "rmsse_total": 1.6971590064107704,
+          "rmsse_unique_id": 1.3612238288901017,
+          "mae": 1182.8403990551133,
+          "rmse": 10036.309852287473,
+          "bias": -61.888040128656165,
+          "unscorable_series": 0.0,
+          "scored_rows": 10360.0,
+          "fit_seconds": 11.76501409796765
+        },
+        "val_1": {
+          "wrmsse": 1.6980133397812414,
+          "rmsse_total": 1.9235958614811421,
+          "rmsse_unique_id": 1.4724308180813404,
+          "mae": 1496.3631800395162,
+          "rmse": 13242.308539874759,
+          "bias": 965.4920321039805,
+          "unscorable_series": 0.0,
+          "scored_rows": 10360.0,
+          "fit_seconds": 10.611794073949568
+        }
+      }
+    }
+  }
+}
