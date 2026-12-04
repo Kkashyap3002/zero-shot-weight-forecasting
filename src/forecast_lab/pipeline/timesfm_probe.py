@@ -31,8 +31,8 @@ import pandas as pd
 
 from forecast_lab.config import load_backtest_config, load_data_config
 from forecast_lab.data.prepared import load_sales, load_series, prepared_dir
-from forecast_lab.pipeline.backtest import validation_windows
-from forecast_lab.pipeline.linear_backtest import prepare_window
+from forecast_lab.pipeline.backtest import M5_COLUMNS, validation_windows
+from forecast_lab.pipeline.linear_backtest import PreparedWindow, prepare_window
 
 HORIZON = 28
 CHECKPOINTS = {
@@ -160,6 +160,17 @@ def quantile_forecast(version: str, raw: Any) -> np.ndarray:
 # ---------------------------------------------------------------- main
 
 
+def probe_window(
+    processed_dir: str, data_config: str, backtest_config: str
+) -> tuple[PreparedWindow, pd.DataFrame]:
+    """The M5 ``val_1`` history (with the hierarchy columns the scorer needs) and series table."""
+    cfg = load_backtest_config(backtest_config)
+    folder = prepared_dir(processed_dir, "m5", load_data_config(data_config))
+    sales = load_sales(folder, columns=M5_COLUMNS)
+    window = [w for w in validation_windows(sales, cfg) if w.name == "val_1"][0]
+    return prepare_window(sales, window, cfg, "m5"), load_series(folder)
+
+
 def main(argv: list[str] | None = None) -> None:
     """CLI entry point (``make probe-timesfm``)."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -180,12 +191,7 @@ def main(argv: list[str] | None = None) -> None:
     print(f"python {platform.python_version()}, torch {torch.__version__}, threads {args.threads}")
     print(f"timesfm package {importlib.metadata.version('timesfm')}")
 
-    cfg = load_backtest_config(args.backtest_config)
-    folder = prepared_dir(args.processed_dir, "m5", load_data_config(args.data_config))
-    sales = load_sales(folder, columns=["unique_id", "ds", "y"])
-    series = load_series(folder)
-    window = [w for w in validation_windows(sales, cfg) if w.name == "val_1"][0]
-    pw = prepare_window(sales, window, cfg, "m5")
+    pw, series = probe_window(args.processed_dir, args.data_config, args.backtest_config)
     rows = select_rows(pw.ids, series, args.n_series, args.seed)
     ctx, inner_nan = contexts(pw.y, rows, pw.origin)
     lengths = [len(c) for c in ctx]

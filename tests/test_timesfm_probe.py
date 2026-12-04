@@ -21,3 +21,29 @@ def test_contexts_drop_days_before_launch_and_never_read_after_the_origin():
     ctx, inner_nan = contexts(y, np.array([0, 1]), origin=4)
     assert ctx[0].tolist() == [1.0, 2.0, 3.0] and ctx[1].tolist() == [4.0, 5.0, 6.0, 7.0, 8.0]
     assert inner_nan == 0 and all(c.dtype == np.float32 for c in ctx)
+
+
+def test_probe_window_loads_the_columns_the_scorer_needs(monkeypatch, tmp_path):
+    from forecast_lab.pipeline import timesfm_probe as tp
+
+    ds = pd.date_range("2014-01-01", "2016-05-22")
+    sales = pd.DataFrame(
+        {
+            "unique_id": "I1_CA_1",
+            "item_id": "I1",
+            "dept_id": "FOODS_1",
+            "cat_id": "FOODS",
+            "store_id": "CA_1",
+            "state_id": "CA",
+            "ds": ds,
+            "y": np.tile([1.0, 0.0, 2.0, 3.0, 0.0, 5.0, 1.0], len(ds) // 7 + 1)[: len(ds)],
+            "sell_price": 1.0,
+        }
+    )
+    series = pd.DataFrame({"unique_id": ["I1_CA_1"], "demand_class": ["smooth"]})
+    monkeypatch.setattr(tp, "prepared_dir", lambda *a, **k: tmp_path)
+    monkeypatch.setattr(tp, "load_sales", lambda f, columns=None: sales[columns])
+    monkeypatch.setattr(tp, "load_series", lambda f: series)
+    pw, loaded = tp.probe_window("data/processed", "configs/data.yaml", "configs/backtest.yaml")
+    assert pw.window.name == "val_1" and pw.y.shape[0] == 1
+    assert loaded is series
