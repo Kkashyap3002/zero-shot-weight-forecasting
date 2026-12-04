@@ -2,18 +2,16 @@
 
 Validation windows only; the test window stays locked until Phase 10.
 
-- chosen setting: L=364, weighting=level, alpha=1 (best mean WRMSSE on val_3, val_2)
+- chosen setting: L=546, weighting=level, alpha=1 (best mean WRMSSE on val_3, val_2)
 - held-out window(s), not used to choose: val_1
-- note: lookback 364 is at the edge of the grid (56, 112, 224, 364)
-- note: alpha 1 is at the edge of the grid (0.001, 0.01, 0.1, 1.0)
 - dataset_version: `electricity-raw-dd81e1381728`
-- config_hash: `742df50c9bac`
+- config_hash: `cac2da6e487a`
 
 ## Against the earlier models (lower WRMSSE is better; bias > 0 = forecasts too high)
 
 | model | WRMSSE (mean) | WRMSSE val_3 | WRMSSE val_2 | WRMSSE val_1 | MAE | bias |
 |---|---|---|---|---|---|---|
-| linear_ridge | 1.4532 | 1.1325 | 1.5292 | 1.6980 | 1236.8726 | 222.7355 |
+| linear_ridge | 1.3652 | 1.1079 | 1.5351 | 1.4527 | 1210.1074 | 276.5088 |
 | lightgbm | 1.5165 | 1.5595 | 1.8853 | 1.1046 | 1293.8271 | 190.4560 |
 | croston_sba | 1.7842 | 2.0416 | 1.7093 | 1.6016 | 1532.1139 | 697.9563 |
 | naive | 1.9370 | 2.3808 | 2.4017 | 1.0284 | 1459.6253 | 716.4780 |
@@ -30,29 +28,29 @@ Other rows come from saved reports (Phase 5 baselines, Phase 6 LightGBM): same w
 
 | model | total | unique_id |
 |---|---|---|
-| linear_ridge | 1.6069 | 1.2996 |
+| linear_ridge | 1.4544 | 1.2761 |
 | lightgbm | 1.5895 | 1.4435 |
 
 ## Median item x store RMSSE by demand class (validation windows pooled)
 
 | model | erratic (n=11) | intermittent (n=2) | smooth (n=357) |
 |---|---|---|---|
-| linear_ridge | 0.8636 | 0.6479 | 0.9775 |
+| linear_ridge | 0.9227 | 0.6034 | 0.9768 |
 
-## Grid on val_3, val_2 (top 10 of 32; all rows in the CSV)
+## Grid on val_3, val_2 (top 10 of 28; all rows in the CSV)
 
 | lookback | weighting | alpha | wrmsse_val_3 | wrmsse_val_2 | wrmsse_mean |
 |---|---|---|---|---|---|
+| 546 | level | 1.0000 | 1.1079 | 1.5351 | 1.3215 |
 | 364 | level | 1.0000 | 1.1325 | 1.5292 | 1.3309 |
+| 546 | level | 0.1000 | 1.0925 | 1.6139 | 1.3532 |
 | 364 | level | 0.1000 | 1.1819 | 1.5451 | 1.3635 |
+| 728 | level | 0.1000 | 1.1921 | 1.5657 | 1.3789 |
+| 728 | level | 1.0000 | 1.2174 | 1.5438 | 1.3806 |
+| 728 | level | 0.0100 | 1.0803 | 1.7369 | 1.4086 |
 | 364 | level | 0.0100 | 1.1735 | 1.6892 | 1.4313 |
+| 546 | level | 0.0100 | 1.0367 | 1.8336 | 1.4351 |
 | 364 | level | 0.0010 | 1.1256 | 1.7577 | 1.4416 |
-| 224 | level | 0.0010 | 1.8881 | 1.6351 | 1.7616 |
-| 224 | level | 0.0100 | 2.1231 | 1.5775 | 1.8503 |
-| 112 | none | 0.1000 | 1.7318 | 2.1428 | 1.9373 |
-| 224 | none | 0.1000 | 1.6715 | 2.2165 | 1.9440 |
-| 112 | none | 0.0100 | 1.3933 | 2.5349 | 1.9641 |
-| 112 | level | 0.0010 | 2.3379 | 1.6668 | 2.0023 |
 
 ## Weight on each input week (sum of weights, mean over the 28 forecast days)
 
@@ -61,15 +59,15 @@ half of the forecast level. Week 1 is the week just before the origin.
 
 | input | val_3 | val_2 | val_1 |
 |---|---|---|---|
-| week 1 | 0.0773 | 0.0773 | 0.0713 |
-| week 2 | 0.0633 | 0.0657 | 0.0600 |
-| week 3 | 0.0525 | 0.0560 | 0.0511 |
-| week 4 | 0.0414 | 0.0451 | 0.0428 |
-| week 5 | 0.0295 | 0.0338 | 0.0336 |
-| week 6 | 0.0183 | 0.0231 | 0.0250 |
-| week 7 | 0.0094 | 0.0133 | 0.0169 |
-| week 8 | 0.0023 | 0.0044 | 0.0088 |
-| older | -0.2940 | -0.3185 | -0.3096 |
-| intercept | 0.9755 | 0.9822 | 0.9875 |
+| week 1 | 0.0732 | 0.0729 | 0.0681 |
+| week 2 | 0.0597 | 0.0616 | 0.0572 |
+| week 3 | 0.0493 | 0.0525 | 0.0489 |
+| week 4 | 0.0390 | 0.0422 | 0.0413 |
+| week 5 | 0.0282 | 0.0321 | 0.0331 |
+| week 6 | 0.0183 | 0.0227 | 0.0260 |
+| week 7 | 0.0105 | 0.0143 | 0.0193 |
+| week 8 | 0.0044 | 0.0067 | 0.0125 |
+| older | -0.2826 | -0.3049 | -0.3063 |
+| intercept | 0.9745 | 0.9799 | 0.9854 |
 
-Fit time per window: 11.1s.
+Fit time per window: 14.2s.
