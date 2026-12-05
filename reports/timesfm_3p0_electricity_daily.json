@@ -1,0 +1,138 @@
+{
+  "dataset": "electricity",
+  "subset": "daily",
+  "provenance": {
+    "dataset_version": "electricity-raw-dd81e1381728",
+    "config_hash": "eec2ec77ec86"
+  },
+  "windows": [
+    "val_3",
+    "val_2",
+    "val_1"
+  ],
+  "settings": {
+    "checkpoints": {
+      "2.5": "google/timesfm-2.5-200m-pytorch",
+      "3.0": "google/timesfm-3.0-pytorch"
+    },
+    "context_days": 1024,
+    "max_horizon": 256,
+    "batch_size": 32,
+    "chunk_series": 64,
+    "num_threads": 4,
+    "cache_dir": "data/interim/timesfm",
+    "version": "3.0"
+  },
+  "models": {
+    "timesfm_3p0": {
+      "mean": {
+        "wrmsse": 1.1910979075931147,
+        "rmsse_total": 1.292814321671137,
+        "rmsse_unique_id": 1.089381493515092,
+        "mae": 962.8305378671581,
+        "rmse": 8353.77138191669,
+        "bias": 75.46377329187864,
+        "unscorable_series": 0.0,
+        "coverage_80": 0.8168597168597168,
+        "width_80": 2896.819048331726,
+        "forecast_seconds": 264.08009718798957
+      },
+      "by_window": {
+        "val_3": {
+          "wrmsse": 1.20127725419649,
+          "rmsse_total": 1.352833136413738,
+          "rmsse_unique_id": 1.049721371979242,
+          "mae": 908.2586392920144,
+          "rmse": 8102.297033634219,
+          "bias": 445.1795694737361,
+          "unscorable_series": 0.0,
+          "scored_rows": 10360.0,
+          "coverage_80": 0.861969111969112,
+          "width_80": 3360.498398885948,
+          "forecast_seconds": 287.8720724119921
+        },
+        "val_2": {
+          "wrmsse": 1.691290745872928,
+          "rmsse_total": 1.9509796583348669,
+          "rmsse_unique_id": 1.4316018334109892,
+          "mae": 1250.4088032410434,
+          "rmse": 11823.145395563852,
+          "bias": -373.4208022615394,
+          "unscorable_series": 0.0,
+          "scored_rows": 10360.0,
+          "coverage_80": 0.7500965250965251,
+          "width_80": 2685.7281357393304,
+          "forecast_seconds": 254.26157472695922
+        },
+        "val_1": {
+          "wrmsse": 0.6807257227099259,
+          "rmsse_total": 0.5746301702648065,
+          "rmsse_unique_id": 0.7868212751550453,
+          "mae": 729.8241710684167,
+          "rmse": 5135.871716551998,
+          "bias": 154.6325526634392,
+          "unscorable_series": 0.0,
+          "scored_rows": 10360.0,
+          "coverage_80": 0.8385135135135136,
+          "width_80": 2644.2306103698998,
+          "forecast_seconds": 250.1066444250173
+        }
+      }
+    },
+    "timesfm_3p0_median": {
+      "mean": {
+        "wrmsse": 1.1912544933549085,
+        "rmsse_total": 1.2923424656845335,
+        "rmsse_unique_id": 1.0901665210252836,
+        "mae": 961.977239103061,
+        "rmse": 8365.290831589211,
+        "bias": 61.88843101599809,
+        "unscorable_series": 0.0,
+        "coverage_80": 0.8168597168597168,
+        "width_80": 2896.819048331726,
+        "forecast_seconds": 264.08009718798957
+      },
+      "by_window": {
+        "val_3": {
+          "wrmsse": 1.1927220773845013,
+          "rmsse_total": 1.3369160620248037,
+          "rmsse_unique_id": 1.048528092744199,
+          "mae": 909.594020644072,
+          "rmse": 8138.7985431745865,
+          "bias": 426.4523024254784,
+          "unscorable_series": 0.0,
+          "scored_rows": 10360.0,
+          "coverage_80": 0.861969111969112,
+          "width_80": 3360.498398885948,
+          "forecast_seconds": 287.8720724119921
+        },
+        "val_2": {
+          "wrmsse": 1.7082296995873536,
+          "rmsse_total": 1.9681455499860996,
+          "rmsse_unique_id": 1.4483138491886078,
+          "mae": 1266.6232047413537,
+          "rmse": 12006.763700577862,
+          "bias": -391.03714086049774,
+          "unscorable_series": 0.0,
+          "scored_rows": 10360.0,
+          "coverage_80": 0.7500965250965251,
+          "width_80": 2685.7281357393304,
+          "forecast_seconds": 254.26157472695922
+        },
+        "val_1": {
+          "wrmsse": 0.6728117030928704,
+          "rmsse_total": 0.5719657850426966,
+          "rmsse_unique_id": 0.7736576211430444,
+          "mae": 709.7144919237575,
+          "rmse": 4950.310251015186,
+          "bias": 150.25013148301358,
+          "unscorable_series": 0.0,
+          "scored_rows": 10360.0,
+          "coverage_80": 0.8385135135135136,
+          "width_80": 2644.2306103698998,
+          "forecast_seconds": 250.1066444250173
+        }
+      }
+    }
+  }
+}
