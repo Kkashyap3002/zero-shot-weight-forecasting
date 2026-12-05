@@ -1,7 +1,7 @@
 {
   "provenance": {
     "dataset_version": "m5-raw-838f4674ff33",
-    "config_hash": "98834f5bc145"
+    "config_hash": "fb257af02884"
   },
   "windows": [
     "val_1",
@@ -39,6 +39,14 @@
       "grouping": "week",
       "calibration": "all",
       "wspl": 0.26085276276325453
+    },
+    "ens_lgbm_tfm3 / point": {
+      "model": "ens_lgbm_tfm3",
+      "method": "point",
+      "scale": "sqrt_mean",
+      "grouping": "day",
+      "calibration": "all",
+      "wspl": 0.2609951911043904
     },
     "linear_ridge / point": {
       "model": "linear_ridge",

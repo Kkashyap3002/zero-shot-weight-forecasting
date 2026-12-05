@@ -3,7 +3,7 @@
 Saved validation forecasts turned into the 9 M5 quantiles with offsets learned from earlier windows' residuals, scored on val_1, val_2 (val_3 has no earlier window). Each entry shows its lowest-WSPL combination (D-058); `native` is the model's own quantiles, unchanged. Lower WSPL is better; coverage should match the nominal level.
 
 - dataset_version: `electricity-raw-dd81e1381728`
-- config_hash: `98834f5bc145`
+- config_hash: `fb257af02884`
 
 ## Chosen combinations (mean over windows)
 

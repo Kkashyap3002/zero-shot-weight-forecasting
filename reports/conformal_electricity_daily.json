@@ -1,7 +1,7 @@
 {
   "provenance": {
     "dataset_version": "electricity-raw-dd81e1381728",
-    "config_hash": "98834f5bc145"
+    "config_hash": "fb257af02884"
   },
   "windows": [
     "val_1",
