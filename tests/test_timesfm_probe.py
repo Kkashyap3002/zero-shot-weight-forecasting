@@ -47,3 +47,18 @@ def test_probe_window_loads_the_columns_the_scorer_needs(monkeypatch, tmp_path):
     pw, loaded = tp.probe_window("data/processed", "configs/data.yaml", "configs/backtest.yaml")
     assert pw.window.name == "val_1" and pw.y.shape[0] == 1
     assert loaded is series
+
+
+def test_mean_forecast_and_truncate():
+    from types import SimpleNamespace
+
+    from forecast_lab.pipeline.timesfm_probe import mean_forecast, truncate
+
+    q25 = np.zeros((2, 28, 10))
+    q25[..., 0] = 3.0  # 2.5: the first quantile column is the mean
+    assert mean_forecast("2.5", (np.ones((2, 28)), q25)).tolist() == [[3.0] * 28] * 2
+    q30 = np.tile(np.arange(1.0, 10.0), (28, 1))  # 3.0: nine quantiles 1..9, average 5
+    raw30 = [SimpleNamespace(forecast=np.ones(28), quantiles=q30)]
+    assert mean_forecast("3.0", raw30)[0].tolist() == [5.0] * 28
+    ctx = [np.arange(10.0), np.arange(3.0)]
+    assert [len(c) for c in truncate(ctx, 4)] == [4, 3] and truncate(ctx, None) is ctx

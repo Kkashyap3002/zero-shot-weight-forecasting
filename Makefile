@@ -97,7 +97,8 @@ dlinear:  ## [Phase 7b] DLinear trained with Adam (PyTorch, CPU) on the validati
 	$(RUN) python -m forecast_lab.pipeline.dlinear_backtest --dataset $(DATASET) $(SUBSET_ARG)
 
 probe-timesfm:  ## [Phase 8a] Load TimesFM 2.5 and 3.0 on CPU, time them on 24 M5 series (downloads weights once)
-	-$(RUN) python -m forecast_lab.pipeline.timesfm_probe --model 2.5
+	-$(RUN) python -m forecast_lab.pipeline.timesfm_probe --model 2.5 --context-days 1024
+	-$(RUN) python -m forecast_lab.pipeline.timesfm_probe --model 3.0 --context-days 1024
 	-$(RUN) python -m forecast_lab.pipeline.timesfm_probe --model 3.0
 
 features:  ## [Phase 6] Features are built inside `make lightgbm`, one set per backtest window

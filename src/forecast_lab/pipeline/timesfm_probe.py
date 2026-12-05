@@ -133,14 +133,20 @@ def load_25() -> tuple[Any, Callable[[list[np.ndarray]], Any]]:
 
 
 def load_30() -> tuple[Any, Callable[[list[np.ndarray]], Any]]:
-    """TimesFM 3.0 on CPU with the library's default options."""
+    """TimesFM 3.0 on CPU, each series on its own (``univariate=True``).
+
+    ``predict_batch`` returns a generator, so it is turned into a list: nothing is computed
+    until it is consumed.
+    """
     from timesfm3 import ModelConfig, TimesFM3Evaluator
 
     print("ModelConfig fields:", list(inspect.signature(ModelConfig).parameters))
     print(_signature(TimesFM3Evaluator, "predict_batch"))
     config = ModelConfig(checkpoint_path=CHECKPOINTS["3.0"], per_core_batch_size=32, device="cpu")
     model = TimesFM3Evaluator(config)
-    return model, lambda ctx: model.predict_batch(ctx, horizon=HORIZON, return_quantiles=True)
+    return model, lambda ctx: list(
+        model.predict_batch(ctx, horizon=HORIZON, return_quantiles=True, univariate=True)
+    )
 
 
 def point_forecast(version: str, raw: Any) -> np.ndarray:
@@ -155,6 +161,18 @@ def quantile_forecast(version: str, raw: Any) -> np.ndarray:
     if version == "2.5":
         return np.asarray(raw[1], dtype=float)
     return np.stack([np.asarray(o.quantiles, dtype=float) for o in raw])
+
+
+def mean_forecast(version: str, raw: Any) -> np.ndarray:
+    """``(n, HORIZON)`` mean forecasts: 2.5's mean column, or 3.0's average of its quantiles."""
+    if version == "2.5":
+        return np.asarray(raw[1], dtype=float)[..., 0]
+    return quantile_forecast(version, raw).mean(axis=-1)
+
+
+def truncate(ctx: list[np.ndarray], days: int | None) -> list[np.ndarray]:
+    """Keep only the last ``days`` days of every context (``None`` keeps everything)."""
+    return ctx if days is None else [c[-days:] for c in ctx]
 
 
 # ---------------------------------------------------------------- main
@@ -177,6 +195,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--model", choices=sorted(CHECKPOINTS), required=True)
     parser.add_argument("--n-series", type=int, default=24)
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--context-days", type=int, default=None, help="keep the last N days")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--data-config", default="configs/data.yaml")
     parser.add_argument("--backtest-config", default="configs/backtest.yaml")
@@ -194,6 +213,7 @@ def main(argv: list[str] | None = None) -> None:
     pw, series = probe_window(args.processed_dir, args.data_config, args.backtest_config)
     rows = select_rows(pw.ids, series, args.n_series, args.seed)
     ctx, inner_nan = contexts(pw.y, rows, pw.origin)
+    ctx = truncate(ctx, args.context_days)
     lengths = [len(c) for c in ctx]
     print(
         f"window val_1, origin {pw.forecast_dates[0].date()} - 1 day; {len(ctx)} series, "
@@ -222,6 +242,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"forecast call {attempt}: {timings[-1]:.1f}s for {len(ctx)} series")
 
     print("raw output:\n" + _describe(outputs[0]))
+    print(f"forecasts returned: {len(outputs[0]) if args.model == '3.0' else len(outputs[0][0])}")
     p1, p2 = point_forecast(args.model, outputs[0]), point_forecast(args.model, outputs[1])
     q1 = quantile_forecast(args.model, outputs[0])
     print(f"point forecast shape {p1.shape}, quantile forecast shape {q1.shape}")
@@ -231,14 +252,22 @@ def main(argv: list[str] | None = None) -> None:
     crossing = (np.diff(q1[..., -9:], axis=-1) < -1e-9).sum()
     print(f"quantile crossings among the last 9 columns: {crossing}")
 
+    m1 = mean_forecast(args.model, outputs[0])
+    recent = np.array([float(np.mean(c[-28:])) for c in ctx])
     scale = pd.DataFrame(
         {
             "series": pw.ids[rows].astype(str),
-            "last 28 days mean": [float(np.mean(c[-28:])) for c in ctx],
-            "forecast mean": p1.mean(axis=1),
+            "last 28 days mean": recent,
+            "point forecast": p1.mean(axis=1),
+            "mean forecast": m1.mean(axis=1),
         }
-    ).head(8)
-    print("scale check (first 8 series):\n" + scale.round(3).to_string(index=False))
+    )
+    print("scale check (first 8 series, values averaged over the 28 days):")
+    print(scale.head(8).round(3).to_string(index=False))
+    print(
+        f"all {len(ctx)} series: last 28 days {recent.mean():.3f}/day, point forecast "
+        f"{p1.mean():.3f}/day, mean forecast {m1.mean():.3f}/day"
+    )
 
     per_series = min(timings) / len(ctx)
     print(f"seconds per series: {per_series:.3f}; peak memory {peak_mb():.0f} MB")
