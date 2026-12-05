@@ -390,6 +390,31 @@ class DLinearConfig(_StrictModel):
         return self.lookback[dataset]
 
 
+class TimesFMConfig(_StrictModel):
+    """TimesFM 2.5 and 3.0, zero-shot on CPU (Phase 8b). Fixed before any scoring (D-052)."""
+
+    checkpoints: dict[str, str] = Field(
+        default_factory=lambda: {
+            "2.5": "google/timesfm-2.5-200m-pytorch",
+            "3.0": "google/timesfm-3.0-pytorch",
+        }
+    )
+    context_days: int = Field(default=1024, gt=0)  # last N days of history per series
+    max_horizon: int = Field(default=256, gt=0)  # 2.5 only; the model card's value
+    batch_size: int = Field(default=32, gt=0)  # the libraries' per_core_batch_size
+    chunk_series: int = Field(default=64, gt=0)  # series per call, i.e. per progress line
+    num_threads: int = Field(default=4, gt=0)  # physical cores (D-038)
+    cache_dir: str = "data/interim/timesfm"  # finished windows; a rerun skips them
+
+    @model_validator(mode="after")
+    def _check(self) -> TimesFMConfig:
+        if self.context_days % 32:
+            raise ValueError("context_days must be a multiple of 32 (TimesFM patch length)")
+        if not self.checkpoints:
+            raise ValueError("checkpoints must not be empty")
+        return self
+
+
 class ModelsConfig(_StrictModel):
     """The ``models:`` section of ``configs/models.yaml``. Later phases add their models."""
 
@@ -398,6 +423,7 @@ class ModelsConfig(_StrictModel):
     lightgbm_tuning: TuningConfig = TuningConfig()
     linear: LinearConfig = LinearConfig()
     dlinear: DLinearConfig = DLinearConfig()
+    timesfm: TimesFMConfig = TimesFMConfig()
 
 
 def load_models_config(path: str | Path = "configs/models.yaml") -> ModelsConfig:

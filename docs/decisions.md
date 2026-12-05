@@ -357,3 +357,28 @@ they are reported for debugging only and support no claim. The corpora of 2.5 an
 itemised in the documentation checked so far; whether they contain M5 is open and is checked
 again before Phase 10. Favorita is a different retailer, so it gives familiarity with daily
 retail demand, not with our series.
+
+**D-052: TimesFM settings for the backtest, fixed from the probe before any scoring.**
+The probe (24 M5 series from val_1) showed:
+- Both models' point forecast is the median. On intermittent series it is near 0
+  (FOODS_1_071_TX_1: 0.010/day against a recent 0.393/day), and over the 24 series it was about
+  27% below recent sales, while the mean forecast stayed near them.
+- Both models are deterministic, return no negative values and no crossing quantiles.
+- On CPU, 3.0 needs about 0.9 s per series with 1,024 days of context and 1.7 s with full
+  history; timings varied up to 2x between identical calls.
+Settings:
+- **Scored forecast = the mean**, because WRMSSE is a squared error and the mean minimises it.
+  2.5 outputs a mean; for 3.0 it is the average of its nine quantiles (0.1-0.9), an
+  approximation. Each model's own point forecast (median) is reported as a second row
+  (`timesfm_<v>_median`) from the same run.
+- **Context = the last 1,024 days**, for both models, with M5 Christmas filled (D-043); 2.5 also
+  gets `max_context=1024`, since it appears to pad every input to that length. 1,024 days
+  covers more than two years, and `linear_ridge` gained little beyond 728. This choice is made
+  for runtime and was not tested for accuracy; if TimesFM ends up close to LightGBM, 3.0 is
+  rerun with full history as a sensitivity check.
+- 3.0 runs with `univariate=True` (each series on its own) and its other defaults. Covariates
+  come later (8c).
+- Forecasts are clipped at 0. The deciles are saved for Phase 9 and give the 80% interval
+  coverage now.
+- Each finished window is cached, keyed by model, settings, dataset version and window, so a
+  multi-hour run survives a crash and a rerun is free.

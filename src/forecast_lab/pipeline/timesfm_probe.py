@@ -31,6 +31,7 @@ import pandas as pd
 
 from forecast_lab.config import load_backtest_config, load_data_config
 from forecast_lab.data.prepared import load_sales, load_series, prepared_dir
+from forecast_lab.models.timesfm_model import contexts, truncate
 from forecast_lab.pipeline.backtest import M5_COLUMNS, validation_windows
 from forecast_lab.pipeline.linear_backtest import PreparedWindow, prepare_window
 
@@ -59,23 +60,6 @@ def select_rows(ids: np.ndarray, series: pd.DataFrame, n: int, seed: int) -> np.
         rows = np.flatnonzero((classes == cls).to_numpy())
         picked.extend(rng.choice(rows, size=min(take, len(rows)), replace=False).tolist())
     return np.array(sorted(picked))
-
-
-def contexts(y: np.ndarray, rows: np.ndarray, origin: int) -> tuple[list[np.ndarray], int]:
-    """History up to and including ``origin`` for each row, days before launch removed.
-
-    Returns:
-        The float32 contexts and how many NaN days were left inside a context after the
-        launch (filled with 0; expected to be 0 for prepared data).
-    """
-    out, inner_nan = [], 0
-    for r in rows:
-        h = y[r, : origin + 1]
-        live = np.flatnonzero(~np.isnan(h))
-        h = h[live[0] :] if len(live) else h[-1:]
-        inner_nan += int(np.isnan(h).sum())
-        out.append(np.nan_to_num(h, nan=0.0).astype(np.float32))
-    return out, inner_nan
 
 
 def _signature(obj: Any, name: str) -> str:
@@ -168,11 +152,6 @@ def mean_forecast(version: str, raw: Any) -> np.ndarray:
     if version == "2.5":
         return np.asarray(raw[1], dtype=float)[..., 0]
     return quantile_forecast(version, raw).mean(axis=-1)
-
-
-def truncate(ctx: list[np.ndarray], days: int | None) -> list[np.ndarray]:
-    """Keep only the last ``days`` days of every context (``None`` keeps everything)."""
-    return ctx if days is None else [c[-days:] for c in ctx]
 
 
 # ---------------------------------------------------------------- main

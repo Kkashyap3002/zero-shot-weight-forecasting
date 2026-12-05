@@ -6,6 +6,7 @@ DATA_RUN ?= uv run --group data
 CONFIG   ?= configs/base.yaml
 # m5 | electricity | all   (e.g. `make data DATASET=electricity`)
 DATASET  ?= all
+MODEL    ?= 3.0
 # Phases 2-3: override the subset in configs/data.yaml, e.g. `make prepare SUBSET=full`
 SUBSET   ?=
 SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
@@ -13,7 +14,7 @@ SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
 .DEFAULT_GOAL := help
 .PHONY: help setup lock lint format test cov check mlflow-check mlflow-ui \
         data data-verify data-card prepare clean eda backtest-plan baselines lightgbm horizon tune \
-        lightgbm-tuned linear dlinear probe-timesfm features train evaluate report clean-cache
+        lightgbm-tuned linear dlinear probe-timesfm timesfm features train evaluate report clean-cache
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -101,11 +102,14 @@ probe-timesfm:  ## [Phase 8a] Load TimesFM 2.5 and 3.0 on CPU, time them on 24 M
 	-$(RUN) python -m forecast_lab.pipeline.timesfm_probe --model 3.0 --context-days 1024
 	-$(RUN) python -m forecast_lab.pipeline.timesfm_probe --model 3.0
 
+timesfm:  ## [Phase 8b] TimesFM zero-shot backtest, MODEL=3.0 or 2.5 (hours on CPU; resumable)
+	$(RUN) python -m forecast_lab.pipeline.timesfm_backtest --model $(MODEL) --dataset $(DATASET) $(SUBSET_ARG)
+
 features:  ## [Phase 6] Features are built inside `make lightgbm`, one set per backtest window
 	@echo "features are built per window inside: make lightgbm"; exit 1
 
-train:  ## [Phase 8] Backtest TimesFM (built so far: baselines, lightgbm, linear, dlinear)
-	@echo "make train: not implemented yet (Phase 8); see make baselines / lightgbm / linear / dlinear"; exit 1
+train:  ## [Phase 11] One command for every model (for now: make baselines / lightgbm / linear / dlinear / timesfm)
+	@echo "make train: not implemented yet (Phase 11); run the per-model targets"; exit 1
 
 evaluate:  ## [Phases 9-10] Intervals + comparison
 	@echo "make evaluate: not implemented yet (Phases 9-10)"; exit 1

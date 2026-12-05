@@ -68,3 +68,15 @@ models:
     report_gap: true                  # training loss vs the closed-form optimum
     gap_alpha: 0.00001                # ridge strength of that optimum (flat below 0.001)
     chunk_rows: 20000
+
+  # Phase 8b: TimesFM zero-shot on CPU (D-050 to D-052). Nothing is trained or tuned.
+  timesfm:
+    checkpoints:
+      "2.5": google/timesfm-2.5-200m-pytorch   # Apache-2.0 weights
+      "3.0": google/timesfm-3.0-pytorch        # non-commercial weights: benchmarking only
+    context_days: 1024                # last 1,024 days per series (over 2 years; halves 3.0's time)
+    max_horizon: 256                  # 2.5 only, the model card's value
+    batch_size: 32                    # per_core_batch_size of both libraries
+    chunk_series: 64                  # series per call = per progress line
+    num_threads: 4                    # physical cores (D-038)
+    cache_dir: data/interim/timesfm   # finished windows are kept; a rerun skips them

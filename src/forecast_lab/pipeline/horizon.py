@@ -33,6 +33,8 @@ DEFAULT_MODELS = (
     "lightgbm_tuned",
     "linear_ridge",
     "dlinear",
+    "timesfm_2p5",
+    "timesfm_3p0",
     "seasonal_mean",
     "seasonal_naive",
     "tsb",

@@ -4,7 +4,7 @@
 > well-tuned LightGBM global model, on which kinds of series, and how well calibrated are the
 > uncertainty intervals?
 
-Status: 🚧 **Phases 0-6 complete (tuned LightGBM: validation WRMSSE 0.7201 vs best baseline 0.8347; held-out val_1 0.6769 vs 0.6866 untuned); Phase 7 done (closed-form linear model 0.8242, level with the best baseline; DLinear trained with Adam 0.8494); Phase 8a (TimesFM CPU probe) ready.** Results, figures and findings will appear here only
+Status: 🚧 **Phases 0-6 complete (tuned LightGBM: validation WRMSSE 0.7201 vs best baseline 0.8347; held-out val_1 0.6769 vs 0.6866 untuned); Phase 7 done (closed-form linear model 0.8242, level with the best baseline; DLinear trained with Adam 0.8494); Phase 8b (TimesFM 2.5 and 3.0 zero-shot backtest) code ready.** Results, figures and findings will appear here only
 after they've been produced by logged MLflow runs.
 
 ## Roadmap
@@ -19,7 +19,7 @@ after they've been produced by logged MLflow runs.
 | 5 | Baselines: naive, seasonal naive/mean, MA, SES, Croston-SBA, TSB, empirical quantiles (ETS/Theta/yearly still open) | ✅ |
 | 6 | LightGBM global model: 6a untuned (direct, Tweedie), 6b Optuna tuning + error by forecast week | ✅ |
 | 7 | 7a closed-form linear model (DLinear's best case under squared error), 7b DLinear in PyTorch | ✅ |
-| 8 | TimesFM 2.5 and 3.0 zero-shot: 8a CPU probe, 8b backtest, 8c 3.0 with covariates | 🔶 8a probe ready |
+| 8 | TimesFM 2.5 and 3.0 zero-shot: 8a CPU probe ✅, 8b backtest, 8c 3.0 with covariates | 🔶 8b code + tests done; real run pending |
 | 9 | Conformal intervals (split + adaptive) | |
 | 10 | Comparison, significance tests, ablations, business translation | |
 | 11 | Orchestration, Docker, drift monitoring | |
@@ -61,6 +61,7 @@ make tune                # Optuna search (resumable), then the tuned run
 make linear              # closed-form linear model: grid on val_3+val_2, then all windows
 make dlinear             # DLinear trained with Adam (PyTorch CPU build)
 make probe-timesfm       # load TimesFM 2.5 / 3.0 on CPU and time 24 series (downloads weights)
+make timesfm MODEL=3.0   # TimesFM zero-shot backtest (MODEL=3.0 or 2.5; hours on CPU, resumable)
 ```
 
 `make help` lists every target. Pipeline stage targets that aren't built yet (`features`, `train`, `evaluate`, `report`) exit
