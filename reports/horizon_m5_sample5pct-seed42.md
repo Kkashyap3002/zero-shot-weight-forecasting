@@ -14,6 +14,8 @@ Saved validation forecasts, scored on each week of the 28-day horizon separately
 | seasonal_mean | 0.8464 | 0.8152 | 0.7863 | 0.7483 |
 | linear_ridge | 0.8544 | 0.7904 | 0.7480 | 0.7556 |
 | dlinear | 0.9049 | 0.8252 | 0.7569 | 0.7434 |
+| timesfm_2p5 | 0.9289 | 0.8923 | 0.8255 | 0.7971 |
+| timesfm_3p0 | 0.9394 | 0.8838 | 0.8171 | 0.8001 |
 | seasonal_naive | 1.0208 | 1.0493 | 1.0340 | 0.9269 |
 | tsb | 1.1295 | 1.0289 | 0.9684 | 1.0356 |
 
@@ -27,12 +29,16 @@ Saved validation forecasts, scored on each week of the 28-day horizon separately
 | linear_ridge | 0.8397 | 0.7374 | 0.5790 | 0.6764 |
 | seasonal_naive | 0.8598 | 0.9531 | 0.9041 | 0.6805 |
 | dlinear | 0.9524 | 0.8246 | 0.6136 | 0.6505 |
+| timesfm_2p5 | 1.0419 | 0.9890 | 0.7803 | 0.8275 |
+| timesfm_3p0 | 1.0618 | 0.9810 | 0.7628 | 0.7832 |
 | tsb | 1.3980 | 1.2061 | 1.0294 | 1.2245 |
 
 ## RMSSE, item x store level
 
 | model | week 1 (days 1-7) | week 2 (days 8-14) | week 3 (days 15-21) | week 4 (days 22-28) |
 |---|---|---|---|---|
+| timesfm_2p5 | 0.8046 | 0.8100 | 0.7991 | 0.7796 |
+| timesfm_3p0 | 0.8062 | 0.8107 | 0.8010 | 0.7846 |
 | linear_ridge | 0.8172 | 0.8129 | 0.8046 | 0.7932 |
 | dlinear | 0.8199 | 0.8142 | 0.8043 | 0.7937 |
 | lightgbm_tuned | 0.8426 | 0.8425 | 0.8260 | 0.7960 |
