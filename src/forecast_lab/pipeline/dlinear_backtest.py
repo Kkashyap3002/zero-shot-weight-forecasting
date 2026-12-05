@@ -34,14 +34,15 @@ from forecast_lab.config import (
     load_yaml,
 )
 from forecast_lab.data.prepared import dataset_version, load_sales, load_series, prepared_dir
+from forecast_lab.evaluation.splits import Window
 from forecast_lab.models.linear import normal_equations, solve
 from forecast_lab.pipeline.backtest import (
     ModelResult,
     _md_table,
     class_table,
+    resolve_windows,
     sales_columns,
     save_forecasts,
-    validation_windows,
 )
 from forecast_lab.pipeline.lgbm_backtest import comparison_tables
 from forecast_lab.pipeline.linear_backtest import (
@@ -95,6 +96,7 @@ def run_dlinear(
     log: bool = True,
     trainer: Callable[..., Any] | None = None,
     name: str = MODEL_NAME,
+    windows: list[Window] | None = None,
 ) -> tuple[ModelResult, dict[str, TrainingHistory], dict[str, Any]]:
     """Train, forecast and score DLinear on every validation window.
 
@@ -107,6 +109,7 @@ def run_dlinear(
         log: Print progress.
         trainer: Replaces :func:`forecast_lab.models.dlinear.train_dlinear` (tests).
         name: Model name for forecasts, reports and MLflow.
+        windows: Windows to run (default: the validation windows).
 
     Returns:
         The :class:`ModelResult`, the training history per window, and the collapsed linear
@@ -122,7 +125,7 @@ def run_dlinear(
     histories: dict[str, TrainingHistory] = {}
     linears: dict[str, Any] = {}
 
-    for window in validation_windows(sales, cfg):
+    for window in resolve_windows(sales, cfg, windows):
         pw = prepared.get(window.name) or prepare_window(sales, window, cfg, dataset)
         prefix = f"[{dataset}] {window.name}"
         printer = (lambda msg, p=prefix: print(f"{p}{msg}", flush=True)) if log else None

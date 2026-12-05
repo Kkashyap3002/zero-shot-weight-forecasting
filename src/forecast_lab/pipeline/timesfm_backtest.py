@@ -48,7 +48,7 @@ from forecast_lab.data.prepared import (
     prepared_dir,
 )
 from forecast_lab.evaluation.metrics import KEYS, interval_report, quantile_col
-from forecast_lab.evaluation.splits import split
+from forecast_lab.evaluation.splits import Window, split
 from forecast_lab.features.covariates import PAST_FUTURE, PAST_ONLY, Covariates, build_covariates
 from forecast_lab.features.lags import CalendarInputs, Panel
 from forecast_lab.models.timesfm_model import (
@@ -62,9 +62,9 @@ from forecast_lab.pipeline.backtest import (
     ModelResult,
     _md_table,
     class_table,
+    resolve_windows,
     sales_columns,
     save_forecasts,
-    validation_windows,
 )
 from forecast_lab.pipeline.lgbm_backtest import comparison_tables
 from forecast_lab.pipeline.linear_backtest import PreparedWindow, prepare_window
@@ -227,12 +227,26 @@ def run_timesfm(
     loader: Callable[[str, TimesFMConfig], Predict] | None = None,
     log: bool = True,
     calendar: pd.DataFrame | None = None,
+    windows: list[Window] | None = None,
 ) -> tuple[ModelResult, ModelResult]:
     """Forecast and score one TimesFM version on every validation window.
 
     The model is loaded only if some window is not in the cache yet. With a ``calendar``
     (M5 only) TimesFM 3.0 also gets SNAP, event and price covariates and the model name ends
     in ``_cov``.
+
+    Args:
+        sales: Prepared long sales.
+        cfg: Backtest settings.
+        tf_cfg: TimesFM settings.
+        version: ``"2.5"`` or ``"3.0"``.
+        dataset: ``"m5"`` or ``"electricity"``.
+        data_version: Dataset version, part of the cache key.
+        cache_root: Folder of the finished-window cache.
+        loader: Replaces :func:`timesfm_model.load` (tests).
+        log: Print progress.
+        calendar: M5 calendar; given, 3.0 also gets covariates.
+        windows: Windows to run (default: the validation windows).
 
     Raises:
         ValueError: If covariates are asked for with TimesFM 2.5.
@@ -249,7 +263,7 @@ def run_timesfm(
     mean_res, median_res = ModelResult(name), ModelResult(f"{name}_median")
     predict: Predict | None = None
 
-    for window in validation_windows(sales, cfg):
+    for window in resolve_windows(sales, cfg, windows):
         pw = prepare_window(sales, window, cfg, dataset)
         key = cache_key(version, tf_cfg, data_version, window.name, with_cov)
         path = cache_root / name / f"{window.name}_{key}.npz"

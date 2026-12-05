@@ -55,6 +55,19 @@ def validation_windows(sales: pd.DataFrame, cfg: BacktestConfig) -> list[Window]
     return [w for w in windows if w.role == "validation"]
 
 
+def locked_window(sales: pd.DataFrame, cfg: BacktestConfig) -> Window:
+    """The locked test window. Only :mod:`forecast_lab.pipeline.final_run` may ask for it."""
+    windows = make_windows(sales["ds"].max(), cfg.horizon, cfg.n_val_windows, cfg.step)
+    return [w for w in windows if w.role == "test"][0]
+
+
+def resolve_windows(
+    sales: pd.DataFrame, cfg: BacktestConfig, windows: list[Window] | None
+) -> list[Window]:
+    """The windows a runner iterates: those it was given, else the validation windows."""
+    return validation_windows(sales, cfg) if windows is None else windows
+
+
 @dataclass
 class ModelResult:
     """Everything one model produced across the validation windows."""
@@ -80,8 +93,9 @@ def run_baselines(
     dataset: str,
     models: tuple[str, ...] = ALL_BASELINES,
     log: bool = True,
+    windows: list[Window] | None = None,
 ) -> dict[str, ModelResult]:
-    """Forecast and score every model on every validation window.
+    """Forecast and score every model on every validation window (or the given ``windows``).
 
     Args:
         sales: Prepared long sales (with hierarchy columns and prices for M5).
@@ -90,12 +104,13 @@ def run_baselines(
         dataset: ``"m5"`` or ``"electricity"``.
         models: Baseline names to run.
         log: Print progress.
+        windows: Windows to run (default: the validation windows).
 
     Returns:
         One :class:`ModelResult` per model, in the order given.
     """
     results = {name: ModelResult(name) for name in models}
-    for window in validation_windows(sales, cfg):
+    for window in resolve_windows(sales, cfg, windows):
         started = time.perf_counter()
         train, actual = split(sales, window)
         scorer = WindowScorer(train, actual, cfg, dataset)

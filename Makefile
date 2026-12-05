@@ -7,6 +7,8 @@ CONFIG   ?= configs/base.yaml
 # m5 | electricity | all   (e.g. `make data DATASET=electricity`)
 DATASET  ?= all
 MODEL    ?= 3.0
+# final-run covers M5 only unless told otherwise (electricity is a debug set, no claims)
+DATASET_FINAL ?= m5
 # Phases 2-3: override the subset in configs/data.yaml, e.g. `make prepare SUBSET=full`
 SUBSET   ?=
 SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
@@ -14,7 +16,7 @@ SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
 .DEFAULT_GOAL := help
 .PHONY: help setup lock lint format test cov check mlflow-check mlflow-ui \
         data data-verify data-card prepare clean eda backtest-plan baselines lightgbm horizon tune \
-        lightgbm-tuned linear dlinear probe-timesfm timesfm probe-timesfm-cov timesfm-cov scoreboard conformal ensemble features train evaluate report clean-cache
+        lightgbm-tuned linear dlinear probe-timesfm timesfm probe-timesfm-cov timesfm-cov scoreboard conformal ensemble final-run features train evaluate report clean-cache
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -119,6 +121,9 @@ conformal:  ## [Phase 9] Conformal quantiles (WSPL, coverage) for every model fr
 
 ensemble:  ## [Phase 10a] Pre-declared LightGBM + TimesFM 3.0 average, checked on validation only
 	$(RUN) python -m forecast_lab.pipeline.ensemble --dataset m5 $(SUBSET_ARG)
+
+final-run:  ## [Phase 10b] Score every frozen model ONCE on the locked test window (needs FROZEN plan, clean tree)
+	$(RUN) python -m forecast_lab.pipeline.final_run --dataset $(DATASET_FINAL) $(SUBSET_ARG)
 
 features:  ## [Phase 6] Features are built inside `make lightgbm`, one set per backtest window
 	@echo "features are built per window inside: make lightgbm"; exit 1

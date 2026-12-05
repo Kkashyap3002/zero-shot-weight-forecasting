@@ -44,7 +44,7 @@ from forecast_lab.data.prepared import (
     prepared_dir,
 )
 from forecast_lab.evaluation.metrics import WindowScorer
-from forecast_lab.evaluation.splits import split
+from forecast_lab.evaluation.splits import Window, split
 from forecast_lab.features.lags import WindowData, window_data
 from forecast_lab.models import lightgbm_model
 from forecast_lab.pipeline.backtest import (
@@ -52,8 +52,8 @@ from forecast_lab.pipeline.backtest import (
     ModelResult,
     _md_table,
     class_table,
+    resolve_windows,
     save_forecasts,
-    validation_windows,
 )
 
 MODEL_NAME = "lightgbm"
@@ -91,6 +91,7 @@ def run_lightgbm(
     log: bool = True,
     trainer: Callable[..., Any] | None = None,
     name: str = MODEL_NAME,
+    windows: list[Window] | None = None,
 ) -> tuple[ModelResult, dict[str, pd.Series]]:
     """Train, forecast and score LightGBM on every validation window.
 
@@ -105,6 +106,7 @@ def run_lightgbm(
         log: Print progress.
         trainer: Replaces :func:`lightgbm_model.train_booster` (used by tests).
         name: Model name used for forecasts, reports and MLflow (``lightgbm_tuned`` in 6b).
+        windows: Windows to run (default: the validation windows).
 
     Returns:
         The model's :class:`ModelResult` and its feature importance per window.
@@ -116,7 +118,7 @@ def run_lightgbm(
     result = ModelResult(name)
     importances: dict[str, pd.Series] = {}
 
-    for window in validation_windows(sales, cfg):
+    for window in resolve_windows(sales, cfg, windows):
         train, actual = split(sales, window)
         scorer = WindowScorer(train, actual, cfg, dataset)
         scored_ids = set(actual["unique_id"].astype(str))

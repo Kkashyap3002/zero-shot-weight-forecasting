@@ -561,3 +561,26 @@ validation WRMSSE 0.7724 (val_3 0.7941, val_2 0.7727, val_1 0.7505) against 0.72
   pre-declared; it is noted as future work and not added now.
 - `docs/test_plan.md` is set to FROZEN.
 
+
+**D-062: The test window is run by one guarded module, once per model.**
+`make final-run` (`pipeline/final_run.py`) is the only code that asks for the test window.
+- **Guards:** it refuses to start unless `docs/test_plan.md` says FROZEN and no tracked file has
+  uncommitted changes, so every test result points to a clean commit. The manifest
+  (`reports/test_run_<dataset>_<tag>.json`) records the commit and the SHA-256 of the plan for
+  every run. Untracked files (new reports) do not block, so the run can be resumed.
+- **Settings are read, not chosen:** `lightgbm_tuned` from `configs/lightgbm_tuned.yaml`,
+  `linear_ridge` from the setting in its validation report (the grid is not rerun), DLinear and
+  TimesFM from `configs/models.yaml`. Each model is refit at the test origin on history up to
+  that day; the training code of every model reads only up to the origin.
+- **Scored once:** a model with a saved test forecast is skipped. `--redo NAME` exists for
+  technical failures only and shows up in the manifest as `redone`.
+- **Separate storage:** test forecasts go to `data/interim/test_forecasts/`, never next to the
+  validation forecasts, so `make scoreboard` and `make conformal` cannot pick them up.
+- Not run: `timesfm_3p0_cov` (D-056) and `ens_lgbm_tfm3` (D-061). `lightgbm_tuned` is run on M5
+  only (it was tuned there).
+- Tests: a baseline forecast of the test window does not move when the test days' actuals are
+  changed (only its score does); the plan check, the dirty-tree check, skip, redo and manifest
+  are covered.
+- Runtime estimate (about 1 to 1.5 hours, +-50%): TimesFM about 25 min per model for one window
+  (the 1.3 h of 8b was three windows), DLinear about 10 min, LightGBM two runs of a few minutes,
+  the rest minutes.

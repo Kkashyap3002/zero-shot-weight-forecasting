@@ -54,6 +54,7 @@ from forecast_lab.pipeline.backtest import (
     ModelResult,
     _md_table,
     class_table,
+    resolve_windows,
     sales_columns,
     save_forecasts,
     validation_windows,
@@ -256,6 +257,7 @@ def run_linear(
     prepared: dict[str, PreparedWindow] | None = None,
     log: bool = True,
     name: str = MODEL_NAME,
+    windows: list[Window] | None = None,
 ) -> tuple[ModelResult, dict[str, LinearModel]]:
     """Fit, forecast and score one setting on every validation window.
 
@@ -268,6 +270,7 @@ def run_linear(
         prepared: Windows already built by :func:`prepare_window` (others are built here).
         log: Print progress.
         name: Model name for forecasts, reports and MLflow.
+        windows: Windows to run (default: the validation windows).
 
     Returns:
         The :class:`ModelResult` and the fitted model of every window.
@@ -275,7 +278,7 @@ def run_linear(
     prepared = dict(prepared or {})
     result = ModelResult(name)
     models: dict[str, LinearModel] = {}
-    for window in validation_windows(sales, cfg):
+    for window in resolve_windows(sales, cfg, windows):
         pw = prepared.get(window.name) or prepare_window(sales, window, cfg, dataset)
         t0 = time.perf_counter()
         model = fit(pw, spec, lin_cfg, cfg.horizon)

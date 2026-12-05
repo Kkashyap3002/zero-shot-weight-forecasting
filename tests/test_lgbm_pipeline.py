@@ -12,11 +12,10 @@ import pytest
 
 from forecast_lab.config import BacktestConfig, FeaturesConfig, LightGBMConfig, load_models_config
 from forecast_lab.models import lightgbm_model
-from forecast_lab.pipeline.backtest import ModelResult
+from forecast_lab.pipeline.backtest import ModelResult, validation_windows
 from forecast_lab.pipeline.lgbm_backtest import (
     comparison_tables,
     run_lightgbm,
-    validation_windows,
     write_report,
 )
 
