@@ -338,3 +338,46 @@ def test_scoreboard_scores_every_model_with_one_scorer(tmp_path):
             (folder / f"{name}.parquet").touch()
     assert saved_models(tmp_path, windows) == ("complete",)
     assert saved_models(tmp_path / "missing", windows) == ()
+
+
+# ---------------------------------------------------------------- Phase 10a: the ensemble
+
+
+def test_ensemble_is_the_equal_weight_mean_in_any_row_order():
+    from forecast_lab.pipeline.ensemble import combine
+
+    a = pd.DataFrame({"unique_id": ["x", "y"], "ds": [START, START], "y_hat": [1.0, 4.0]})
+    b = a.iloc[::-1].assign(y_hat=[0.0, 3.0])  # reversed order: y gets 0, x gets 3
+    out = combine([a, b])
+    assert out["y_hat"].tolist() == [2.0, 2.0]
+    with pytest.raises(ValueError, match="different rows"):
+        combine([a, a.iloc[:1]])
+    with pytest.raises(ValueError, match="different rows"):
+        combine([a, a.assign(unique_id=["x", "z"])])
+
+
+def test_ensemble_rule_needs_a_lower_mean_and_two_window_wins():
+    from forecast_lab.pipeline.ensemble import passes
+
+    def scores(ens):
+        ref = [0.70, 0.80, 0.60]
+        rows = [("ref", f"val_{i}", r) for i, r in enumerate(ref)]
+        rows += [("ens", f"val_{i}", e) for i, e in enumerate(ens)]
+        return pd.DataFrame(rows, columns=["model", "window", "wrmsse"])
+
+    assert passes(scores([0.69, 0.79, 0.61]), "ens", "ref")[0]  # lower mean, 2 wins
+    assert not passes(scores([0.50, 0.81, 0.61]), "ens", "ref")[0]  # lower mean, 1 win
+    ok, reason = passes(scores([0.71, 0.79, 0.62]), "ens", "ref")  # 1 win, higher mean
+    assert not ok and "fails" in reason and "1 of 3" in reason
+
+
+def test_ensemble_config_rejects_bad_members():
+    from forecast_lab.config import EnsembleConfig
+
+    cfg = load_models_config("configs/models.yaml").ensemble
+    assert cfg.members == ("lightgbm_tuned", "timesfm_3p0") and cfg.reference == "lightgbm_tuned"
+    assert cfg.name in load_models_config("configs/models.yaml").conformal.models
+    with pytest.raises(ValueError):
+        EnsembleConfig(members=("a",), reference="a")
+    with pytest.raises(ValueError):
+        EnsembleConfig(members=("a", "b"), reference="c")

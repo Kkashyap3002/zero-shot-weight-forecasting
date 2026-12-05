@@ -526,3 +526,23 @@ sixth.**
 - The top three differ by less than 0.001, and each was picked from 18 combinations on the
   windows it is scored on, so they are not distinguishable here; the test window decides.
 - Electricity (possibly memorised, D-051): TimesFM with CQR also best (2.5: 0.3456); no claim.
+
+## Phase 10: final comparison (2026-12-06)
+
+**D-060: The test plan is pre-registered in `docs/test_plan.md` before any test-window run.**
+- It fixes the test window, every model's settings, the metrics, the conformal settings from
+  Phase 9, when a difference counts (paired bootstrap over series and at least 3 of 4 window
+  wins), and the business translation. The test runs refuse to start unless it says FROZEN and
+  the git tree is clean.
+- **One ensemble, decided before it is scored:** equal-weight mean of `lightgbm_tuned` (best at
+  aggregated levels) and `timesfm_3p0` (best per series). It joins the plan only if it beats
+  `lightgbm_tuned` on mean validation WRMSSE and in at least 2 of the 3 windows. No weights are
+  tuned and no other combination is tried, so the check cannot overfit the validation windows.
+- **Pretraining overlap (updates D-051):** TimesFM 2.5's model card lists GiftEvalPretrain, whose
+  dataset table includes M5 (GluonTS, 30,490 daily series); the dates it covers are not stated,
+  so the test window may be included. TimesFM 3.0's card lists GiftEvalPretrain excluding the
+  datasets that overlap fev-bench, and fev-bench includes the M5 competition data, so 3.0 most
+  likely did not see M5 (an inference, not a statement by Google). TimesFM 3.0 is therefore the
+  foundation-model entry; 2.5 is reported without claims.
+- **M5 licence (D-011):** still unverified; the Kaggle rules page cannot be read without a
+  login. Raw data stays out of the repository.

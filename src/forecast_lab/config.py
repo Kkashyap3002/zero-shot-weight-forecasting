@@ -436,6 +436,7 @@ class ConformalConfig(_StrictModel):
         "timesfm_3p0_cov",
         "seasonal_mean",
         "empirical_quantiles",
+        "ens_lgbm_tfm3",
     )
     scales: tuple[Literal["none", "sqrt_mean", "mean"], ...] = ("none", "sqrt_mean", "mean")
     groupings: tuple[Literal["none", "week", "day"], ...] = ("none", "week", "day")
@@ -451,6 +452,26 @@ class ConformalConfig(_StrictModel):
         return self
 
 
+class EnsembleConfig(_StrictModel):
+    """One pre-declared combination of saved point forecasts (Phase 10a, D-060).
+
+    Fixed before it is scored: equal weights, no tuning, so the validation check cannot
+    overfit. It enters the test plan only if it passes the rule in ``ensemble.passes``.
+    """
+
+    name: str = "ens_lgbm_tfm3"
+    members: tuple[str, ...] = ("lightgbm_tuned", "timesfm_3p0")
+    reference: str = "lightgbm_tuned"  # the model it has to beat
+
+    @model_validator(mode="after")
+    def _check(self) -> EnsembleConfig:
+        if len(self.members) < 2 or len(set(self.members)) != len(self.members):
+            raise ValueError("an ensemble needs at least two different members")
+        if self.reference not in self.members:
+            raise ValueError("reference must be one of the members")
+        return self
+
+
 class ModelsConfig(_StrictModel):
     """The ``models:`` section of ``configs/models.yaml``. Later phases add their models."""
 
@@ -461,6 +482,7 @@ class ModelsConfig(_StrictModel):
     dlinear: DLinearConfig = DLinearConfig()
     timesfm: TimesFMConfig = TimesFMConfig()
     conformal: ConformalConfig = ConformalConfig()
+    ensemble: EnsembleConfig = EnsembleConfig()
 
 
 def load_models_config(path: str | Path = "configs/models.yaml") -> ModelsConfig:

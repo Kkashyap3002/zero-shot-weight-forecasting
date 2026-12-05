@@ -86,8 +86,16 @@ models:
   # with an earlier window to calibrate on) is applied to the test window in Phase 10.
   conformal:
     models: [lightgbm_tuned, lightgbm, linear_ridge, dlinear, timesfm_3p0, timesfm_2p5,
-             timesfm_3p0_cov, seasonal_mean, empirical_quantiles]
+             timesfm_3p0_cov, seasonal_mean, empirical_quantiles, ens_lgbm_tfm3]
     scales: [none, sqrt_mean, mean]   # per-series scale from the 28 days before the origin
     groupings: [none, week, day]      # separate quantiles per forecast week or day
     calibrations: [all, last]         # every earlier window, or only the one just before
     scale_floor: null                 # null: 1/28, i.e. one unit per window
+
+  # Phase 10a: one pre-declared ensemble, checked on the saved validation forecasts only
+  # (D-060). Equal weights, nothing tuned. It joins the test plan only if it beats the
+  # reference on mean validation WRMSSE and in at least 2 of the 3 windows.
+  ensemble:
+    name: ens_lgbm_tfm3
+    members: [lightgbm_tuned, timesfm_3p0]   # strongest aggregated + strongest per series
+    reference: lightgbm_tuned

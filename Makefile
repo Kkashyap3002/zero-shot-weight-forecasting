@@ -14,7 +14,7 @@ SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
 .DEFAULT_GOAL := help
 .PHONY: help setup lock lint format test cov check mlflow-check mlflow-ui \
         data data-verify data-card prepare clean eda backtest-plan baselines lightgbm horizon tune \
-        lightgbm-tuned linear dlinear probe-timesfm timesfm probe-timesfm-cov timesfm-cov scoreboard conformal features train evaluate report clean-cache
+        lightgbm-tuned linear dlinear probe-timesfm timesfm probe-timesfm-cov timesfm-cov scoreboard conformal ensemble features train evaluate report clean-cache
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -116,6 +116,9 @@ scoreboard:  ## [Phase 9] Rescore every saved validation forecast with the same 
 
 conformal:  ## [Phase 9] Conformal quantiles (WSPL, coverage) for every model from its saved forecasts
 	$(RUN) python -m forecast_lab.pipeline.conformal_backtest --dataset $(DATASET) $(SUBSET_ARG)
+
+ensemble:  ## [Phase 10a] Pre-declared LightGBM + TimesFM 3.0 average, checked on validation only
+	$(RUN) python -m forecast_lab.pipeline.ensemble --dataset m5 $(SUBSET_ARG)
 
 features:  ## [Phase 6] Features are built inside `make lightgbm`, one set per backtest window
 	@echo "features are built per window inside: make lightgbm"; exit 1
