@@ -51,10 +51,10 @@ from forecast_lab.models.linear import (
     solve,
 )
 from forecast_lab.pipeline.backtest import (
-    M5_COLUMNS,
     ModelResult,
     _md_table,
     class_table,
+    sales_columns,
     save_forecasts,
     validation_windows,
 )
@@ -493,8 +493,7 @@ def main(argv: list[str] | None = None) -> None:
         if args.dataset not in (dataset, "all"):
             continue
         folder = prepared_dir(args.processed_dir, dataset, data_cfg)
-        columns = M5_COLUMNS if dataset == "m5" else ["unique_id", "ds", "y"]
-        sales, series = load_sales(folder, columns=columns), load_series(folder)
+        sales, series = load_sales(folder, columns=sales_columns(dataset)), load_series(folder)
         tag, version = folder.name, dataset_version(folder)
         provenance = {"dataset_version": version, "config_hash": config_hash(raw_cfg)}
 

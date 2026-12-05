@@ -40,6 +40,15 @@ from forecast_lab.models.baselines import ALL_BASELINES, History, forecast_basel
 M5_COLUMNS = ["unique_id", "ds", "y", "item_id", "dept_id", "cat_id", "store_id", "state_id"]
 
 
+def sales_columns(dataset: str) -> list[str]:
+    """Columns every backtest loads: M5 needs the hierarchy and ``sell_price`` (dollar weights).
+
+    Without ``sell_price`` the scorer would weight M5 series by units, and scores would not be
+    comparable across models (D-057); :class:`WindowScorer` refuses that.
+    """
+    return [*M5_COLUMNS, "sell_price"] if dataset == "m5" else ["unique_id", "ds", "y"]
+
+
 def validation_windows(sales: pd.DataFrame, cfg: BacktestConfig) -> list[Window]:
     """The validation windows only. The test window stays locked until Phase 10."""
     windows = make_windows(sales["ds"].max(), cfg.horizon, cfg.n_val_windows, cfg.step)
@@ -321,8 +330,7 @@ def main(argv: list[str] | None = None) -> None:
             continue
         folder = prepared_dir(args.processed_dir, dataset, data_cfg)
         tag = folder.name
-        columns = [*M5_COLUMNS, "sell_price"] if dataset == "m5" else ["unique_id", "ds", "y"]
-        sales = load_sales(folder, columns=columns)
+        sales = load_sales(folder, columns=sales_columns(dataset))
         series = load_series(folder)
         version = dataset_version(folder)
         provenance = {

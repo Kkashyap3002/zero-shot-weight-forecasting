@@ -275,7 +275,15 @@ class WindowScorer:
             actual: Actuals for the window (from :func:`splits.split`).
             cfg: Backtest settings.
             dataset: ``"m5"`` or ``"electricity"`` (picks the aggregation levels).
+
+        Raises:
+            ValueError: For M5 without ``sell_price``: the weights would silently fall back
+                to units and the score would not be comparable with other models (D-057).
         """
+        if dataset == "m5" and "sell_price" not in train.columns:
+            raise ValueError(
+                "M5 is weighted by dollar sales: load 'sell_price' with the sales (D-057)"
+            )
         self.cfg = cfg
         self.exclude = cfg.exclude_for(dataset)
         self.actual = drop_excluded_days(actual, self.exclude).assign(

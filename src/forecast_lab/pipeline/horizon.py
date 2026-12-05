@@ -26,7 +26,7 @@ from forecast_lab.config import (
 from forecast_lab.data.prepared import dataset_version, load_sales, prepared_dir
 from forecast_lab.evaluation.metrics import WindowScorer
 from forecast_lab.evaluation.splits import Window, split
-from forecast_lab.pipeline.backtest import M5_COLUMNS, _md_table, validation_windows
+from forecast_lab.pipeline.backtest import _md_table, sales_columns, validation_windows
 
 DEFAULT_MODELS = (
     "lightgbm",
@@ -161,8 +161,7 @@ def main(argv: list[str] | None = None) -> None:
             continue
         folder = prepared_dir(args.processed_dir, dataset, data_cfg)
         tag = folder.name
-        columns = [*M5_COLUMNS, "sell_price"] if dataset == "m5" else ["unique_id", "ds", "y"]
-        sales = load_sales(folder, columns=columns)
+        sales = load_sales(folder, columns=sales_columns(dataset))
         windows = validation_windows(sales, cfg)
         forecasts = load_forecasts(Path(args.forecasts_dir) / dataset / tag, models, windows)
         missing = sorted(set(models) - set(forecasts))

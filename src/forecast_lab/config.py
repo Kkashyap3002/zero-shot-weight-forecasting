@@ -418,6 +418,39 @@ class TimesFMConfig(_StrictModel):
         return self
 
 
+class ConformalConfig(_StrictModel):
+    """Conformal quantiles from saved validation forecasts (Phase 9, D-058).
+
+    Every combination of scale, grouping and calibration windows is scored on the windows
+    that have an earlier window to learn from (val_2 and val_1); the one with the lowest mean
+    WSPL per model and base is what Phase 10 applies to the test window.
+    """
+
+    models: tuple[str, ...] = (
+        "lightgbm_tuned",
+        "lightgbm",
+        "linear_ridge",
+        "dlinear",
+        "timesfm_3p0",
+        "timesfm_2p5",
+        "timesfm_3p0_cov",
+        "seasonal_mean",
+        "empirical_quantiles",
+    )
+    scales: tuple[Literal["none", "sqrt_mean", "mean"], ...] = ("none", "sqrt_mean", "mean")
+    groupings: tuple[Literal["none", "week", "day"], ...] = ("none", "week", "day")
+    # "all": every earlier window; "last": only the one just before (adapts faster)
+    calibrations: tuple[Literal["all", "last"], ...] = ("all", "last")
+    scale_floor: float | None = Field(default=None, gt=0)  # None: 1 / horizon
+
+    @model_validator(mode="after")
+    def _check(self) -> ConformalConfig:
+        for name in ("models", "scales", "groupings", "calibrations"):
+            if not getattr(self, name):
+                raise ValueError(f"{name} must not be empty")
+        return self
+
+
 class ModelsConfig(_StrictModel):
     """The ``models:`` section of ``configs/models.yaml``. Later phases add their models."""
 
@@ -427,6 +460,7 @@ class ModelsConfig(_StrictModel):
     linear: LinearConfig = LinearConfig()
     dlinear: DLinearConfig = DLinearConfig()
     timesfm: TimesFMConfig = TimesFMConfig()
+    conformal: ConformalConfig = ConformalConfig()
 
 
 def load_models_config(path: str | Path = "configs/models.yaml") -> ModelsConfig:

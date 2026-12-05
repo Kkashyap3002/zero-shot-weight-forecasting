@@ -4,7 +4,7 @@
 > well-tuned LightGBM global model, on which kinds of series, and how well calibrated are the
 > uncertainty intervals?
 
-Status: 🚧 **Phases 0-6 complete (tuned LightGBM: validation WRMSSE 0.7201 vs best baseline 0.8347; held-out val_1 0.6769 vs 0.6866 untuned); Phase 7 done (closed-form linear model 0.8242, level with the best baseline; DLinear trained with Adam 0.8494); Phase 8b done (zero-shot TimesFM: 3.0 0.8956, 2.5 0.8976; best of all models at item x store, weakest at aggregated levels); Phase 8c (3.0 with covariates) code ready.** Results, figures and findings will appear here only
+Status: 🚧 **Phases 0-8 complete. Tuned LightGBM leads on validation (WRMSSE 0.7201 vs best baseline 0.8347). The closed-form linear model, DLinear and zero-shot TimesFM were scored with unit instead of dollar weights (D-057), so their numbers are being rescored with one scorer (`make scoreboard`) before they are quoted. With the same weights, TimesFM 3.0 with covariates is better than without in forecast week 1 and worse in weeks 2-4 (D-056). Phase 9 (conformal quantiles) code ready.** Results, figures and findings will appear here only
 after they've been produced by logged MLflow runs.
 
 ## Roadmap
@@ -19,8 +19,8 @@ after they've been produced by logged MLflow runs.
 | 5 | Baselines: naive, seasonal naive/mean, MA, SES, Croston-SBA, TSB, empirical quantiles (ETS/Theta/yearly still open) | ✅ |
 | 6 | LightGBM global model: 6a untuned (direct, Tweedie), 6b Optuna tuning + error by forecast week | ✅ |
 | 7 | 7a closed-form linear model (DLinear's best case under squared error), 7b DLinear in PyTorch | ✅ |
-| 8 | TimesFM 2.5 and 3.0 zero-shot: 8a CPU probe ✅, 8b backtest ✅, 8c 3.0 with covariates | 🔶 8c code + tests done; probe pending |
-| 9 | Conformal intervals (split + adaptive) | |
+| 8 | TimesFM 2.5 and 3.0 zero-shot: 8a CPU probe, 8b backtest, 8c 3.0 with covariates | ✅ |
+| 9 | Conformal quantiles for every model (split conformal + CQR, scaled and grouped by week) | 🔶 code + tests done; run pending |
 | 10 | Comparison, significance tests, ablations, business translation | |
 | 11 | Orchestration, Docker, drift monitoring | |
 | 12 | Tests, docs, reproducibility check | |
@@ -50,7 +50,7 @@ make eda                  # reports/eda_m5_<subset>.md + figures
 make prepare SUBSET=full  # all 30,490 M5 series, when you're ready
 ```
 
-Backtest models on the validation windows (Phases 5-7, results logged to MLflow):
+Backtest models on the validation windows (Phases 5-9, results logged to MLflow):
 
 ```bash
 make backtest-plan       # show the windows
@@ -64,6 +64,8 @@ make probe-timesfm       # load TimesFM 2.5 / 3.0 on CPU and time 24 series (dow
 make timesfm MODEL=3.0   # TimesFM zero-shot backtest (MODEL=3.0 or 2.5; hours on CPU, resumable)
 make probe-timesfm-cov   # does TimesFM 3.0 use the covariates? 4 variants on 24 series
 make timesfm-cov         # TimesFM 3.0 with SNAP, event and price covariates (M5)
+make scoreboard          # rescore every saved forecast with the same scales and weights
+make conformal           # conformal quantiles, WSPL and interval coverage for every model
 ```
 
 `make help` lists every target. Pipeline stage targets that aren't built yet (`features`, `train`, `evaluate`, `report`) exit

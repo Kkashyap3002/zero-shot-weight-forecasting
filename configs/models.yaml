@@ -80,3 +80,14 @@ models:
     chunk_series: 64                  # series per call = per progress line
     num_threads: 4                    # physical cores (D-038)
     cache_dir: data/interim/timesfm   # finished windows are kept; a rerun skips them
+
+  # Phase 9: conformal quantiles from the saved validation forecasts (D-058). Nothing is
+  # retrained. Each model's best combination (lowest mean WSPL on val_2 + val_1, the windows
+  # with an earlier window to calibrate on) is applied to the test window in Phase 10.
+  conformal:
+    models: [lightgbm_tuned, lightgbm, linear_ridge, dlinear, timesfm_3p0, timesfm_2p5,
+             timesfm_3p0_cov, seasonal_mean, empirical_quantiles]
+    scales: [none, sqrt_mean, mean]   # per-series scale from the 28 days before the origin
+    groupings: [none, week, day]      # separate quantiles per forecast week or day
+    calibrations: [all, last]         # every earlier window, or only the one just before
+    scale_floor: null                 # null: 1/28, i.e. one unit per window

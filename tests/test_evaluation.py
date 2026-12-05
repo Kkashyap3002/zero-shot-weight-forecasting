@@ -228,8 +228,11 @@ def test_score_window_rejects_incomplete_forecast():
             cfg,
             "electricity",
         )
-    with pytest.raises(ValueError, match="state_id"):  # M5 levels need hierarchy columns
+    with pytest.raises(ValueError, match="sell_price"):  # M5 is weighted by dollar sales
         score_window(train, actual, actual[["unique_id", "ds"]].assign(y_hat=1.0), cfg, "m5")
+    priced = train.assign(sell_price=1.0)
+    with pytest.raises(ValueError, match="state_id"):  # M5 levels need hierarchy columns
+        score_window(priced, actual, actual[["unique_id", "ds"]].assign(y_hat=1.0), cfg, "m5")
 
 
 def test_quantile_col_names():

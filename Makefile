@@ -14,7 +14,7 @@ SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
 .DEFAULT_GOAL := help
 .PHONY: help setup lock lint format test cov check mlflow-check mlflow-ui \
         data data-verify data-card prepare clean eda backtest-plan baselines lightgbm horizon tune \
-        lightgbm-tuned linear dlinear probe-timesfm timesfm probe-timesfm-cov timesfm-cov features train evaluate report clean-cache
+        lightgbm-tuned linear dlinear probe-timesfm timesfm probe-timesfm-cov timesfm-cov scoreboard conformal features train evaluate report clean-cache
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -111,14 +111,20 @@ probe-timesfm-cov:  ## [Phase 8c] Does TimesFM 3.0 use SNAP/event/price covariat
 timesfm-cov:  ## [Phase 8c] TimesFM 3.0 with covariates on M5 (hours on CPU; resumable)
 	$(RUN) python -m forecast_lab.pipeline.timesfm_backtest --model 3.0 --covariates --dataset m5 $(SUBSET_ARG)
 
+scoreboard:  ## [Phase 9] Rescore every saved validation forecast with the same scales and weights
+	$(RUN) python -m forecast_lab.pipeline.scoreboard --dataset $(DATASET) $(SUBSET_ARG)
+
+conformal:  ## [Phase 9] Conformal quantiles (WSPL, coverage) for every model from its saved forecasts
+	$(RUN) python -m forecast_lab.pipeline.conformal_backtest --dataset $(DATASET) $(SUBSET_ARG)
+
 features:  ## [Phase 6] Features are built inside `make lightgbm`, one set per backtest window
 	@echo "features are built per window inside: make lightgbm"; exit 1
 
 train:  ## [Phase 11] One command for every model (for now: make baselines / lightgbm / linear / dlinear / timesfm)
 	@echo "make train: not implemented yet (Phase 11); run the per-model targets"; exit 1
 
-evaluate:  ## [Phases 9-10] Intervals + comparison
-	@echo "make evaluate: not implemented yet (Phases 9-10)"; exit 1
+evaluate:  ## [Phase 10] Final comparison on the test window (Phase 9 intervals: make conformal)
+	@echo "make evaluate: not implemented yet (Phase 10); intervals: make conformal"; exit 1
 
 report:  ## [Phase 10] Build figures and tables
 	@echo "make report: not implemented yet (Phase 10)"; exit 1

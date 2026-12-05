@@ -59,10 +59,10 @@ from forecast_lab.models.timesfm_model import (
     truncate,
 )
 from forecast_lab.pipeline.backtest import (
-    M5_COLUMNS,
     ModelResult,
     _md_table,
     class_table,
+    sales_columns,
     save_forecasts,
     validation_windows,
 )
@@ -499,10 +499,7 @@ def main(argv: list[str] | None = None) -> None:
             print(f"[{dataset}] skipped: covariates exist for M5 only")
             continue
         folder = prepared_dir(args.processed_dir, dataset, data_cfg)
-        columns = M5_COLUMNS if dataset == "m5" else ["unique_id", "ds", "y"]
-        if args.covariates:
-            columns = [*columns, "sell_price"]
-        sales, series = load_sales(folder, columns=columns), load_series(folder)
+        sales, series = load_sales(folder, columns=sales_columns(dataset)), load_series(folder)
         calendar = load_calendar(folder) if args.covariates else None
         if args.covariates and calendar is None:
             raise SystemExit(f"[{dataset}] no calendar.parquet in {folder}")

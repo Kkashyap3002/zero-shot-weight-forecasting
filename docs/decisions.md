@@ -431,3 +431,66 @@ average level 1.164 against 1.191/day). `covariate_univariate` therefore stays `
 Speed: 6.5 s per series with covariates against about 1 s without, so the M5 backtest is
 estimated at about 8 hours (each window about 2.7 hours), with the usual +-50% timing noise.
 Windows are cached one by one, so the run can be split across several sittings.
+
+**D-056: Phase 8c result: covariates help TimesFM 3.0 in the first forecast week and hurt it
+afterwards.**
+The full run (1,520 series, `univariate=False`, about 8 hours on CPU) finished on 2026-12-06.
+- **Same-scorer comparison** (`make horizon`, every model with dollar weights), WRMSSE by
+  forecast week, mean of the three validation windows: with covariates 0.926 / 0.895 / 0.851 /
+  0.830, without 0.939 / 0.884 / 0.817 / 0.800. Week 1 improves by 0.013, weeks 3-4 get worse
+  by about 0.03.
+- The per-model reports give 0.9073 with covariates (val_3 0.9561, val_2 0.8420, val_1 0.9238;
+  bias -0.134) against 0.8956 without (bias -0.116), but the run without covariates was scored
+  with unit weights (D-057), so those two numbers are not comparable. `make scoreboard` gives the
+  comparable window scores.
+- The median forecasts (1.4488 with covariates, 1.3855 without) carry the same caveat.
+- SNAP hypothesis of D-053: covariates close about 6% of week 1's gap to tuned LightGBM (0.926
+  against 0.714), so missing SNAP and event information explains little of TimesFM's weak
+  first week. Why weeks 3-4 get worse is not known.
+- Covariates make 3.0 about 6x slower. **Decision:** `timesfm_3p0` without covariates stays the
+  TimesFM entry for Phase 10, unless the scoreboard shows the covariate run ahead overall;
+  `timesfm_3p0_cov` stays in the tables as evidence.
+
+## Phase 9: conformal quantiles (2026-12-06)
+
+**D-057: Fix: every M5 score uses dollar weights; `make scoreboard` rescores all saved
+forecasts.**
+While building Phase 9 it turned out that `linear_ridge`, `dlinear`, TimesFM 2.5 and 3.0 without
+covariates, and the TimesFM probe loaded M5 without `sell_price`. The scorer then silently
+weighted series by units sold instead of dollar sales (`recent_value`), while the baselines,
+LightGBM and the TimesFM covariate run used dollars. Their per-model WRMSSE (0.8242, 0.8494,
+0.8976, 0.8956) and level tables are therefore not comparable with the others. The level
+comparisons of D-049 and D-053 (e.g. TimesFM best at item x store) rest on those tables and are
+re-checked on the scoreboard before they are quoted. The error by week
+(`make horizon`) always used dollars and is unaffected.
+- Every backtest now loads columns through one helper (`sales_columns`), and `WindowScorer`
+  refuses M5 data without `sell_price`, so it cannot happen again.
+- `make scoreboard` rescores every saved validation forecast with one scorer in seconds. Its table
+  replaces the per-model reports for comparisons; nothing needs retraining.
+- `linear_ridge`'s lookback and ridge strength were chosen on unit-weighted scores; rerunning
+  `make linear` repeats that choice with dollar weights (optional; D-045's choice is kept unless
+  it changes). DLinear and TimesFM choose nothing on scores, so rescoring is enough for them.
+
+**D-058: Conformal quantiles from saved forecasts: scaled, grouped by horizon, calibrated on
+earlier windows only.**
+Every model gets the 9 M5 quantiles the same way, so WSPL compares models, not interval methods.
+- **Calibration windows:** val_2 learns from val_3's residuals; val_1 from val_3 and val_2
+  (`all`) or val_2 only (`last`); the test window (Phase 10) from all three. val_3 has no earlier
+  window and gets no quantiles; generating one would mean rerunning every model.
+- **Per quantile, signed:** each quantile's offset is the finite-sample conformal order
+  statistic of the signed residuals (`ceil((n+1)q)`-th for upper, `floor((n+1)q)`-th for lower
+  levels), so intervals can be asymmetric. Results are clipped at 0 and sorted per row.
+- **Scale:** residuals are divided by a per-series scale from the 28 days before each window's
+  origin: none, mean daily demand, or its square root (Poisson errors grow with the root), with
+  a floor of 1/28. **Grouping:** one set of offsets for the whole horizon, per week or per day.
+- **Base:** the point forecast (`point`, split conformal) for every model; for models with their
+  own quantiles also `cqr` (their quantiles, interpolated between levels and held flat beyond,
+  shifted by calibrated offsets); `empirical_quantiles` is also scored unchanged (`native`).
+- **Choice:** all 18 combinations (3 scales x 3 groupings x 2 calibrations) are scored on val_2
+  and val_1; the lowest mean WSPL per model and base is what Phase 10 applies. Choosing on the
+  same windows makes the validation WSPL slightly optimistic; the test window is the honest check.
+- **Adaptive conformal** is not built: it needs feedback inside the horizon, and actuals arrive
+  only when a 28-day window ends, so with 2-3 windows it can barely adapt.
+- Conformal fixes calibration, not sharpness: a model with poor point forecasts gets honest but
+  wide intervals. Coverage is reported, not assumed, since errors across time are not strictly
+  exchangeable.

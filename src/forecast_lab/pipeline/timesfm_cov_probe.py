@@ -27,7 +27,7 @@ from forecast_lab.config import load_backtest_config, load_data_config
 from forecast_lab.data.prepared import load_calendar, load_sales, load_series, prepared_dir
 from forecast_lab.features.covariates import PAST_FUTURE, PAST_ONLY
 from forecast_lab.models.timesfm_model import contexts, from_30, truncate
-from forecast_lab.pipeline.backtest import M5_COLUMNS, validation_windows
+from forecast_lab.pipeline.backtest import sales_columns, validation_windows
 from forecast_lab.pipeline.linear_backtest import prepare_window
 from forecast_lab.pipeline.timesfm_backtest import covariate_factory, scored_rows
 from forecast_lab.pipeline.timesfm_probe import peak_mb, select_rows
@@ -53,7 +53,7 @@ def main(argv: list[str] | None = None) -> None:
     torch.set_num_threads(args.threads)
     cfg = load_backtest_config(args.backtest_config)
     folder = prepared_dir(args.processed_dir, "m5", load_data_config(args.data_config))
-    sales = load_sales(folder, columns=[*M5_COLUMNS, "sell_price"])
+    sales = load_sales(folder, columns=sales_columns("m5"))
     series, calendar = load_series(folder), load_calendar(folder)
     if calendar is None:
         raise SystemExit("no calendar.parquet; covariates need it")

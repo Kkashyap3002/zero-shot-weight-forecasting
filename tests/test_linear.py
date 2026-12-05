@@ -253,7 +253,7 @@ def test_christmas_is_filled_in_the_m5_history():
     ds = pd.date_range("2014-10-01", "2016-03-27")
     y = np.tile(WEEK + 1, len(ds) // 7 + 1)[: len(ds)]
     y[ds.strftime("%m-%d") == "12-25"] = 0.0
-    sales = pd.DataFrame({"unique_id": "A", "ds": ds, "y": y})
+    sales = pd.DataFrame({"unique_id": "A", "ds": ds, "y": y, "sell_price": 1.0})
     cfg = CFG.model_copy(
         update={"exclude_mmdd": {"m5": ("12-25",)}, "levels": {"m5": ((), ("unique_id",))}}
     )
