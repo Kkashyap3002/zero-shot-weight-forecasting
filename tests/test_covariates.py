@@ -53,9 +53,9 @@ def _calendar():
     cal = pd.DataFrame({"ds": ds})
     for k, state in enumerate(("CA", "TX", "WI")):
         cal[f"snap_{state}"] = ((ds.day + k) <= 10).astype(int)  # different days per state
-    cal["event_name_1"] = np.where(ds.dayofweek == 6, "Sunday", None)
+    cal["event_name_1"] = np.where(ds.day_of_week == 6, "Sunday", None)
     cal["event_name_2"] = None
-    cal["event_type_1"] = np.where(ds.dayofweek == 6, "Cultural", None)
+    cal["event_type_1"] = np.where(ds.day_of_week == 6, "Cultural", None)
     return cal
 
 
@@ -83,7 +83,7 @@ def test_build_covariates_shapes_and_alignment():
     dates = panel.dates[panel.origin - 63 : panel.origin + 29]
     expected = ((dates.day + 2) <= 10).astype("float32")
     assert covs.past_future[0][0] == pytest.approx(expected)
-    assert covs.past_future[0][1] == pytest.approx((dates.dayofweek == 6).astype("float32"))
+    assert covs.past_future[0][1] == pytest.approx((dates.day_of_week == 6).astype("float32"))
     assert covs.slice(1, 2).past_only[0].shape == (1, 10) and len(covs) == 2
 
 

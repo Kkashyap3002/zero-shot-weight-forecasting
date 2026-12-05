@@ -421,3 +421,13 @@ median forecasts score 1.3855 and 1.5506, confirming the choice of the mean.
   `covariate_univariate` before the backtest; nothing is tuned on validation scores.
 - M5 only (electricity has no calendar here). Cached separately (`timesfm_3p0_cov`); the
   settings of D-052 (mean scored, median second row, 1,024 days) are unchanged.
+
+**D-055: The covariate probe: `univariate=False` is required; covariates make 3.0 about 6x slower.**
+On 24 M5 series (val_1, 1,024 days), TimesFM 3.0 gave identical forecasts without covariates
+whether `univariate` was true or false, and with covariates and `univariate=True` it gave
+exactly the forecasts it gives without them: that setting silently ignores covariates. With
+`univariate=False` the covariates changed the forecasts (largest difference 0.84 units/day;
+average level 1.164 against 1.191/day). `covariate_univariate` therefore stays `false`.
+Speed: 6.5 s per series with covariates against about 1 s without, so the M5 backtest is
+estimated at about 8 hours (each window about 2.7 hours), with the usual +-50% timing noise.
+Windows are cached one by one, so the run can be split across several sittings.
