@@ -439,17 +439,16 @@ The full run (1,520 series, `univariate=False`, about 8 hours on CPU) finished o
   forecast week, mean of the three validation windows: with covariates 0.926 / 0.895 / 0.851 /
   0.830, without 0.939 / 0.884 / 0.817 / 0.800. Week 1 improves by 0.013, weeks 3-4 get worse
   by about 0.03.
-- The per-model reports give 0.9073 with covariates (val_3 0.9561, val_2 0.8420, val_1 0.9238;
-  bias -0.134) against 0.8956 without (bias -0.116), but the run without covariates was scored
-  with unit weights (D-057), so those two numbers are not comparable. `make scoreboard` gives the
-  comparable window scores.
-- The median forecasts (1.4488 with covariates, 1.3855 without) carry the same caveat.
+- **Window scores** (`make scoreboard`, same weights): 0.9073 with covariates (val_3 0.9561,
+  val_2 0.8420, val_1 0.9238) against 0.8940 without (0.9294, 0.8458, 0.9067): worse by 0.013,
+  better only on val_2. Bias -0.134 against -0.116. At item x store the two are level (0.8409,
+  0.8415); at the total level covariates are worse (0.9738 against 0.9258). Median forecasts:
+  1.4488 against 1.3953.
 - SNAP hypothesis of D-053: covariates close about 6% of week 1's gap to tuned LightGBM (0.926
   against 0.714), so missing SNAP and event information explains little of TimesFM's weak
   first week. Why weeks 3-4 get worse is not known.
 - Covariates make 3.0 about 6x slower. **Decision:** `timesfm_3p0` without covariates stays the
-  TimesFM entry for Phase 10, unless the scoreboard shows the covariate run ahead overall;
-  `timesfm_3p0_cov` stays in the tables as evidence.
+  TimesFM entry for Phase 10; `timesfm_3p0_cov` stays in the tables as a negative result.
 
 ## Phase 9: conformal quantiles (2026-12-06)
 
@@ -463,6 +462,14 @@ LightGBM and the TimesFM covariate run used dollars. Their per-model WRMSSE (0.8
 comparisons of D-049 and D-053 (e.g. TimesFM best at item x store) rest on those tables and are
 re-checked on the scoreboard before they are quoted. The error by week
 (`make horizon`) always used dollars and is unaffected.
+- **Result of the rescoring:** `linear_ridge` 0.8242 -> 0.8189, `dlinear` 0.8494 -> 0.8427,
+  `timesfm_2p5` 0.8976 -> 0.8938, `timesfm_3p0` 0.8956 -> 0.8940 (medians 1.5506 -> 1.5597 and
+  1.3855 -> 1.3953). Changes of 0.002-0.007; the ranking is unchanged, except that the two
+  TimesFM versions are now tied (0.8938 against 0.8940). At item x store TimesFM is still the
+  most accurate (2.5: 0.8390, 3.0: 0.8415, against 0.8456 `linear_ridge`, 0.8471 `dlinear`,
+  0.8651 tuned LightGBM), and at the total level still far behind (0.926-0.935 against 0.4767),
+  so the conclusions of D-049 and D-053 hold with these numbers. Electricity has no prices and
+  was always scored in units; its numbers do not change.
 - Every backtest now loads columns through one helper (`sales_columns`), and `WindowScorer`
   refuses M5 data without `sell_price`, so it cannot happen again.
 - `make scoreboard` rescores every saved validation forecast with one scorer in seconds. Its table
@@ -494,3 +501,28 @@ Every model gets the 9 M5 quantiles the same way, so WSPL compares models, not i
 - Conformal fixes calibration, not sharpness: a model with poor point forecasts gets honest but
   wide intervals. Coverage is reported, not assumed, since errors across time are not strictly
   exchangeable.
+
+**D-059: Phase 9 result: with conformal quantiles, TimesFM has the best WSPL; tuned LightGBM is
+sixth.**
+`make conformal`, M5, mean of val_2 and val_1, each entry at its lowest-WSPL combination of 18:
+- **WSPL:** TimesFM with CQR 0.2504 (3.0 with covariates), 0.2509 (2.5), 0.2509 (3.0); then
+  `empirical_quantiles` with CQR 0.2609, `linear_ridge` 0.2613, TimesFM 2.5 on its point
+  forecast 0.2617, `empirical_quantiles` unchanged 0.2617, `dlinear` 0.2618, TimesFM 3.0 point
+  0.2648, tuned LightGBM 0.2656, LightGBM 0.2674, `seasonal_mean` 0.2952.
+- **Why the ranking differs from WRMSSE:** WSPL is scored at item x store only (D-023), where
+  TimesFM already has the best point accuracy (D-057). LightGBM's advantage lies at the
+  aggregated levels, which WSPL does not see. Quantiles for aggregated levels would need their
+  own forecasts per level (they cannot be summed), which is outside this project's scope.
+- **CQR beats conformal on the point forecast** for every TimesFM model (by 0.011-0.015), and
+  its 99% intervals are narrower (7.3-7.7 units against 11.1-11.4) at the same coverage: TimesFM's
+  own quantile shape carries information its mean does not.
+- **Coverage:** conformal on point forecasts lands on the nominal level for every model (50%:
+  0.49-0.51, 67%: 0.66-0.68, 95%: 0.949-0.955, 99%: 0.990-0.992). CQR is on target at 95% and
+  99% but over-covers the inner intervals (50%: 0.545-0.576, 67%: 0.70-0.74); why is not yet
+  examined. The unchanged empirical quantiles under-cover the 99% interval (0.972).
+- **Chosen settings:** every point-based entry chose the square-root scale (as for Poisson-like
+  errors), mostly with per-day offsets; CQR chose no extra scaling, since TimesFM's quantiles
+  already scale with the series.
+- The top three differ by less than 0.001, and each was picked from 18 combinations on the
+  windows it is scored on, so they are not distinguishable here; the test window decides.
+- Electricity (possibly memorised, D-051): TimesFM with CQR also best (2.5: 0.3456); no claim.

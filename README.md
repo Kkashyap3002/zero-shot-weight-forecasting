@@ -4,7 +4,7 @@
 > well-tuned LightGBM global model, on which kinds of series, and how well calibrated are the
 > uncertainty intervals?
 
-Status: 🚧 **Phases 0-8 complete. Tuned LightGBM leads on validation (WRMSSE 0.7201 vs best baseline 0.8347). The closed-form linear model, DLinear and zero-shot TimesFM were scored with unit instead of dollar weights (D-057), so their numbers are being rescored with one scorer (`make scoreboard`) before they are quoted. With the same weights, TimesFM 3.0 with covariates is better than without in forecast week 1 and worse in weeks 2-4 (D-056). Phase 9 (conformal quantiles) code ready.** Results, figures and findings will appear here only
+Status: 🚧 **Phases 0-9 complete (validation windows only; the test window stays locked until Phase 10). Point accuracy, M5 WRMSSE: tuned LightGBM 0.7201, closed-form linear 0.8189, best baseline 0.8347, DLinear 0.8427, zero-shot TimesFM 2.5/3.0 0.8938/0.8940 (best of all at item x store, weakest at aggregated levels); covariates did not help TimesFM (0.9073). Uncertainty, item x store WSPL with conformal quantiles: TimesFM 0.2509 (best), tuned LightGBM 0.2656.** Results, figures and findings will appear here only
 after they've been produced by logged MLflow runs.
 
 ## Roadmap
@@ -20,7 +20,7 @@ after they've been produced by logged MLflow runs.
 | 6 | LightGBM global model: 6a untuned (direct, Tweedie), 6b Optuna tuning + error by forecast week | ✅ |
 | 7 | 7a closed-form linear model (DLinear's best case under squared error), 7b DLinear in PyTorch | ✅ |
 | 8 | TimesFM 2.5 and 3.0 zero-shot: 8a CPU probe, 8b backtest, 8c 3.0 with covariates | ✅ |
-| 9 | Conformal quantiles for every model (split conformal + CQR, scaled and grouped by week) | 🔶 code + tests done; run pending |
+| 9 | Conformal quantiles for every model (split conformal + CQR, scaled and grouped by horizon) | ✅ |
 | 10 | Comparison, significance tests, ablations, business translation | |
 | 11 | Orchestration, Docker, drift monitoring | |
 | 12 | Tests, docs, reproducibility check | |
