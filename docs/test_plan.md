@@ -1,10 +1,9 @@
 # Pre-registered test plan (Phase 10)
 
-**Status: DRAFT.** It becomes FROZEN once the pre-declared ensemble check (`make ensemble`) has
-run and its outcome is written in section 2. The test-window runs (Phase 10b) refuse to start
-unless this file says FROZEN and the git tree is clean. After that, nothing in this file
-changes; anything decided after seeing test results is labelled post hoc and never replaces the
-headline result.
+**Status: FROZEN** (2026-12-06, after the pre-declared ensemble check). The test-window runs
+(Phase 10b) refuse to start unless this file says FROZEN and the git tree is clean. Nothing in
+this file changes from here on; anything decided after seeing test results is labelled post hoc
+and never replaces the headline result.
 
 ## 1. The test window
 
@@ -29,13 +28,14 @@ Every model is refit at the test origin with its validation settings, unchanged:
 | `timesfm_3p0` | zero-shot, settings of D-052; **the foundation-model entry** |
 | `timesfm_2p5` | zero-shot, D-052; reported, **no claims** (M5 is likely in its pretraining data) |
 | baselines | the 8 baselines of Phase 5 |
-| `ens_lgbm_tfm3` | equal-weight mean of `lightgbm_tuned` and `timesfm_3p0`, **only if** it passes the rule below |
 
-Not run on test: `timesfm_3p0_cov` (negative result, D-056; 8 hours of CPU).
+Not run on test: `timesfm_3p0_cov` (negative result, D-056; 8 hours of CPU) and
+`ens_lgbm_tfm3` (failed its rule, below).
 
 **Ensemble rule (decided before it was scored):** included only if its mean validation WRMSSE is
 lower than `lightgbm_tuned`'s and it is lower in at least 2 of the 3 validation windows.
-Outcome: *pending (`make ensemble`)*.
+Outcome (`make ensemble`, D-061): **fails**. Mean WRMSSE 0.7724 against 0.7201, lower in 0 of 3
+windows. The ensemble is not part of the test.
 
 ## 3. Metrics
 

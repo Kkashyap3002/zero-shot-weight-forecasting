@@ -546,3 +546,18 @@ sixth.**
   foundation-model entry; 2.5 is reported without claims.
 - **M5 licence (D-011):** still unverified; the Kaggle rules page cannot be read without a
   login. Raw data stays out of the repository.
+
+**D-061: The pre-declared ensemble fails its rule and stays out of the test; the plan is frozen.**
+`make ensemble`: `ens_lgbm_tfm3` (equal-weight `lightgbm_tuned` + `timesfm_3p0`) scores mean
+validation WRMSSE 0.7724 (val_3 0.7941, val_2 0.7727, val_1 0.7505) against 0.7201 for
+`lightgbm_tuned`, lower in 0 of 3 windows, so it fails.
+- By level it does what the two members suggest: at item x store it matches TimesFM (0.8418
+  against 0.8415; LightGBM 0.8651), but at the total level it is far worse than LightGBM (0.6471
+  against 0.4767). A plain average gives up LightGBM's main strength.
+- With conformal quantiles its WSPL is 0.2610 (point base), between tuned LightGBM (0.2656) and
+  TimesFM 3.0 with CQR (0.2509).
+- A combination that uses each model where it is strong (TimesFM per series, LightGBM for
+  aggregates, reconciled across the hierarchy) is plausible from these numbers, but it was not
+  pre-declared; it is noted as future work and not added now.
+- `docs/test_plan.md` is set to FROZEN.
+
