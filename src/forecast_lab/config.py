@@ -405,6 +405,9 @@ class TimesFMConfig(_StrictModel):
     chunk_series: int = Field(default=64, gt=0)  # series per call, i.e. per progress line
     num_threads: int = Field(default=4, gt=0)  # physical cores (D-038)
     cache_dir: str = "data/interim/timesfm"  # finished windows; a rerun skips them
+    # Phase 8c (3.0 only): `univariate` setting used when covariates are passed. The probe
+    # decides it (D-054): with True, covariates might be ignored.
+    covariate_univariate: bool = False
 
     @model_validator(mode="after")
     def _check(self) -> TimesFMConfig:

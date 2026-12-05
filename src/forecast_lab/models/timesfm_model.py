@@ -19,10 +19,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from forecast_lab.config import TimesFMConfig
+
+if TYPE_CHECKING:
+    from forecast_lab.features.covariates import Covariates
 
 DECILES: tuple[float, ...] = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
 
@@ -51,7 +55,8 @@ class TimesFMOutput:
         )
 
 
-Predict = Callable[[list[np.ndarray], int], TimesFMOutput]
+# predict(contexts, horizon, covariates=None) -> TimesFMOutput
+Predict = Callable[..., TimesFMOutput]
 
 
 def contexts(y: np.ndarray, rows: np.ndarray, origin: int) -> tuple[list[np.ndarray], int]:
@@ -120,7 +125,15 @@ def load(version: str, cfg: TimesFMConfig) -> Predict:
                 fix_quantile_crossing=True,
             )
         )
-        return lambda ctx, h: from_25(model.forecast(horizon=h, inputs=ctx))
+
+        def predict25(
+            ctx: list[np.ndarray], h: int, covariates: Covariates | None = None
+        ) -> TimesFMOutput:
+            if covariates is not None:
+                raise ValueError("covariates are used with TimesFM 3.0 only")
+            return from_25(model.forecast(horizon=h, inputs=ctx))
+
+        return predict25
 
     from timesfm3 import ModelConfig, TimesFM3Evaluator
 
@@ -131,6 +144,21 @@ def load(version: str, cfg: TimesFMConfig) -> Predict:
     if levels != DECILES:
         raise ValueError(f"TimesFM 3.0 quantiles are {levels}, expected {DECILES}")
     model30 = TimesFM3Evaluator(config)
-    return lambda ctx, h: from_30(
-        list(model30.predict_batch(ctx, horizon=h, return_quantiles=True, univariate=True))
-    )
+
+    def predict30(
+        ctx: list[np.ndarray], h: int, covariates: Covariates | None = None
+    ) -> TimesFMOutput:
+        if covariates is None:
+            outputs = model30.predict_batch(ctx, horizon=h, return_quantiles=True, univariate=True)
+        else:
+            outputs = model30.predict_batch(
+                ctx,
+                horizon=h,
+                past_only_covariates=covariates.past_only,
+                past_future_covariates=covariates.past_future,
+                return_quantiles=True,
+                univariate=cfg.covariate_univariate,
+            )
+        return from_30(list(outputs))  # a generator: nothing runs until it is consumed
+
+    return predict30

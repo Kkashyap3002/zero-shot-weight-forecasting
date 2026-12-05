@@ -44,9 +44,11 @@ class StandIn:
 
     def __init__(self):
         self.calls: list[list[np.ndarray]] = []
+        self.covariates: list = []
 
-    def __call__(self, ctx, horizon):
+    def __call__(self, ctx, horizon, covariates=None):
         self.calls.append(ctx)
+        self.covariates.append(covariates)
         point = np.stack([np.tile(c[-7:], horizon // 7 + 1)[:horizon] for c in ctx]).astype(float)
         offsets = np.linspace(-1.0, 1.0, len(DECILES))
         deciles = point[..., None] + offsets

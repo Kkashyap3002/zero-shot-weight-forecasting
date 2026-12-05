@@ -382,3 +382,42 @@ Settings:
   coverage now.
 - Each finished window is cached, keyed by model, settings, dataset version and window, so a
   multi-hour run survives a crash and a rerun is free.
+
+**D-053: Phase 8b result: zero-shot TimesFM is the best model per series and the weakest at the
+aggregated levels.**
+With the settings of D-052, M5 WRMSSE is 0.8956 for 3.0 and 0.8976 for 2.5 (tied: 3.0 wins two
+windows, 2.5 one, all by less than 0.007), against 0.7201 for tuned LightGBM, 0.8242 for
+`linear_ridge` and 0.8347 for `seasonal_mean`; both beat the other classical baselines. Their
+median forecasts score 1.3855 and 1.5506, confirming the choice of the mean.
+- **By level:** TimesFM is the best of all models at item x store (2.5: 0.831, 3.0: 0.833,
+  against 0.841 for `linear_ridge` and 0.865 for tuned LightGBM) and at item level, but 0.91-0.95
+  at every aggregated level, where LightGBM reaches 0.48-0.84. The whole WRMSSE gap comes from
+  the aggregated levels.
+- **Bias:** both under-forecast by about 12% (-0.116, -0.120), the most of any mean forecast.
+  2.5 has a true mean output and is as biased as 3.0, so the bias is the models', not an effect
+  of averaging 3.0's deciles (that hypothesis was rejected).
+- **By week:** worst in week 1 (0.93-0.94), improving to 0.80 in week 4; LightGBM is flat.
+- **Intervals:** 2.5's 80% interval covers 78-79% (width 2.56-2.65); 3.0's covers 86-87% (width
+  2.87-3.00). Zero-sales days with a 0.1 quantile of 0 count as covered, which inflates both.
+- Working explanation (not yet tested): each series is forecast alone, so effects that hit all
+  series at once (SNAP, events, prices) are missing; errors then point the same way and add up
+  when series are summed. Phase 8c tests this.
+- Electricity (possibly memorised, D-051): 3.0 1.1911, 2.5 1.2040; no claim.
+
+## Phase 8c: TimesFM 3.0 with covariates (2026-12-05)
+
+**D-054: TimesFM 3.0 gets the same calendar and price information as LightGBM.**
+- **Past and future** (scheduled in advance): own-state SNAP flag and a flag for days with any
+  event, read from the M5 calendar for the context and the 28 forecast days.
+- **Past only:** the item's price divided by its mean over the context (gaps filled forward,
+  then backward). LightGBM uses past prices only (EDA finding 5), so the published future
+  prices are not used here either.
+- Covariates are numeric, channels first, cut to each series' own context length. Unlike
+  LightGBM, TimesFM gets no event type and no explicit day-of-week or month features; it learns
+  weekly patterns from the history itself.
+- The docs do not say how `univariate` interacts with covariates, so a probe runs four variants
+  on 24 series (with and without covariates, `univariate` true and false) and shows whether the
+  covariates change the forecast. The setting it shows to use them goes into
+  `covariate_univariate` before the backtest; nothing is tuned on validation scores.
+- M5 only (electricity has no calendar here). Cached separately (`timesfm_3p0_cov`); the
+  settings of D-052 (mean scored, median second row, 1,024 days) are unchanged.

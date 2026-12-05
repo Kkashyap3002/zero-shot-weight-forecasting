@@ -14,7 +14,7 @@ SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
 .DEFAULT_GOAL := help
 .PHONY: help setup lock lint format test cov check mlflow-check mlflow-ui \
         data data-verify data-card prepare clean eda backtest-plan baselines lightgbm horizon tune \
-        lightgbm-tuned linear dlinear probe-timesfm timesfm features train evaluate report clean-cache
+        lightgbm-tuned linear dlinear probe-timesfm timesfm probe-timesfm-cov timesfm-cov features train evaluate report clean-cache
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -104,6 +104,12 @@ probe-timesfm:  ## [Phase 8a] Load TimesFM 2.5 and 3.0 on CPU, time them on 24 M
 
 timesfm:  ## [Phase 8b] TimesFM zero-shot backtest, MODEL=3.0 or 2.5 (hours on CPU; resumable)
 	$(RUN) python -m forecast_lab.pipeline.timesfm_backtest --model $(MODEL) --dataset $(DATASET) $(SUBSET_ARG)
+
+probe-timesfm-cov:  ## [Phase 8c] Does TimesFM 3.0 use SNAP/event/price covariates? 4 variants on 24 series
+	$(RUN) python -m forecast_lab.pipeline.timesfm_cov_probe
+
+timesfm-cov:  ## [Phase 8c] TimesFM 3.0 with covariates on M5 (hours on CPU; resumable)
+	$(RUN) python -m forecast_lab.pipeline.timesfm_backtest --model 3.0 --covariates --dataset m5 $(SUBSET_ARG)
 
 features:  ## [Phase 6] Features are built inside `make lightgbm`, one set per backtest window
 	@echo "features are built per window inside: make lightgbm"; exit 1

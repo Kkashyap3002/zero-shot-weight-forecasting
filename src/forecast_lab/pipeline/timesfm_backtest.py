@@ -40,8 +40,17 @@ from forecast_lab.config import (
     load_project_config,
     load_yaml,
 )
-from forecast_lab.data.prepared import dataset_version, load_sales, load_series, prepared_dir
+from forecast_lab.data.prepared import (
+    dataset_version,
+    load_calendar,
+    load_sales,
+    load_series,
+    prepared_dir,
+)
 from forecast_lab.evaluation.metrics import KEYS, interval_report, quantile_col
+from forecast_lab.evaluation.splits import split
+from forecast_lab.features.covariates import PAST_FUTURE, PAST_ONLY, Covariates, build_covariates
+from forecast_lab.features.lags import CalendarInputs, Panel
 from forecast_lab.models.timesfm_model import (
     DECILES,
     Predict,
@@ -62,15 +71,22 @@ from forecast_lab.pipeline.linear_backtest import PreparedWindow, prepare_window
 
 MODEL_NAMES = {"2.5": "timesfm_2p5", "3.0": "timesfm_3p0"}
 REFERENCE_REPORTS = ("baselines", "lightgbm", "lightgbm_tuned", "linear_ridge", "dlinear")
+COV_SUFFIX = "_cov"
 LICENCES = {
     "2.5": "Apache-2.0 weights",
     "3.0": "TimesFM Non-Commercial License v1.0 (benchmarking allowed, production use not)",
 }
 
 
-def cache_key(version: str, cfg: TimesFMConfig, version_of_data: str, window: str) -> str:
+def cache_key(
+    version: str,
+    cfg: TimesFMConfig,
+    version_of_data: str,
+    window: str,
+    covariates: bool = False,
+) -> str:
     """Short hash of everything that changes the forecasts of one window."""
-    payload = {
+    payload: dict[str, Any] = {
         "version": version,
         "checkpoint": cfg.checkpoints[version],
         "context_days": cfg.context_days,
@@ -79,6 +95,11 @@ def cache_key(version: str, cfg: TimesFMConfig, version_of_data: str, window: st
         "data": version_of_data,
         "window": window,
     }
+    if covariates:  # keeps the keys of runs without covariates unchanged
+        payload |= {
+            "covariates": [*PAST_FUTURE, *PAST_ONLY],
+            "covariate_univariate": cfg.covariate_univariate,
+        }
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()[:12]
 
 
@@ -93,8 +114,11 @@ def forecast_window(
     cfg: TimesFMConfig,
     horizon: int,
     log: Callable[[str], None] | None = None,
+    make_covariates: Callable[[np.ndarray, list[int]], Covariates] | None = None,
 ) -> tuple[np.ndarray, TimesFMOutput]:
     """Forecast every scored series of one window, chunk by chunk, with progress lines.
+
+    ``make_covariates(rows, context_lengths)`` builds covariates matching the contexts.
 
     Returns:
         The series ids (in row order) and the clipped forecasts.
@@ -104,16 +128,46 @@ def forecast_window(
     ctx = truncate(ctx, cfg.context_days)
     if inner_nan and log:
         log(f" note: {inner_nan} NaN days inside contexts were filled with 0")
+    covs = make_covariates(rows, [len(c) for c in ctx]) if make_covariates else None
     parts: list[TimesFMOutput] = []
     started = time.perf_counter()
     for start in range(0, len(ctx), cfg.chunk_series):
-        parts.append(predict(ctx[start : start + cfg.chunk_series], horizon))
+        stop = start + cfg.chunk_series
+        if covs is None:
+            parts.append(predict(ctx[start:stop], horizon))
+        else:
+            parts.append(predict(ctx[start:stop], horizon, covariates=covs.slice(start, stop)))
         done = min(start + cfg.chunk_series, len(ctx))
         if log:
             spent = time.perf_counter() - started
             left = spent / done * (len(ctx) - done)
             log(f" {done}/{len(ctx)} series, {spent / 60:.1f} min, about {left / 60:.1f} min left")
     return pw.ids[rows].astype(str), TimesFMOutput.concat(parts).clipped()
+
+
+def covariate_factory(
+    sales: pd.DataFrame,
+    calendar: pd.DataFrame,
+    pw: PreparedWindow,
+    horizon: int,
+) -> Callable[[np.ndarray, list[int]], Covariates]:
+    """Covariate builder for one window: prices up to the origin, SNAP and events throughout.
+
+    Raises:
+        ValueError: If the price panel's series differ from the window's.
+    """
+    train, _ = split(sales, pw.window)
+    panel = Panel.from_long(
+        train[["unique_id", "ds", "y", "sell_price"]], horizon, pw.window.train_end, with_price=True
+    )
+    if not np.array_equal(panel.ids.astype(str), pw.ids.astype(str)) or panel.origin != pw.origin:
+        raise ValueError("price panel and window history are not aligned")
+    first = sales.drop_duplicates("unique_id")
+    states = pd.Series(first["state_id"].to_numpy(), index=first["unique_id"].astype(str))
+    cal = CalendarInputs.from_frame(
+        calendar, panel, states.reindex(panel.ids.astype(str)).to_numpy()
+    )
+    return lambda rows, lengths: build_covariates(panel, cal, rows, lengths, horizon)
 
 
 def save_cache(path: Path, ids: np.ndarray, out: TimesFMOutput, seconds: float) -> None:
@@ -172,23 +226,32 @@ def run_timesfm(
     cache_root: Path,
     loader: Callable[[str, TimesFMConfig], Predict] | None = None,
     log: bool = True,
+    calendar: pd.DataFrame | None = None,
 ) -> tuple[ModelResult, ModelResult]:
     """Forecast and score one TimesFM version on every validation window.
 
-    The model is loaded only if some window is not in the cache yet.
+    The model is loaded only if some window is not in the cache yet. With a ``calendar``
+    (M5 only) TimesFM 3.0 also gets SNAP, event and price covariates and the model name ends
+    in ``_cov``.
+
+    Raises:
+        ValueError: If covariates are asked for with TimesFM 2.5.
 
     Returns:
         The mean-forecast result and the median (point) result.
     """
     if loader is None:
         from forecast_lab.models.timesfm_model import load as loader
-    name = MODEL_NAMES[version]
+    with_cov = calendar is not None
+    if with_cov and version != "3.0":
+        raise ValueError("covariates are used with TimesFM 3.0 only")
+    name = MODEL_NAMES[version] + (COV_SUFFIX if with_cov else "")
     mean_res, median_res = ModelResult(name), ModelResult(f"{name}_median")
     predict: Predict | None = None
 
     for window in validation_windows(sales, cfg):
         pw = prepare_window(sales, window, cfg, dataset)
-        key = cache_key(version, tf_cfg, data_version, window.name)
+        key = cache_key(version, tf_cfg, data_version, window.name, with_cov)
         path = cache_root / name / f"{window.name}_{key}.npz"
         prefix = f"[{dataset}] {name} {window.name}"
         printer = (lambda msg, p=prefix: print(f"{p}{msg}", flush=True)) if log else None
@@ -203,7 +266,8 @@ def run_timesfm(
                 if printer:
                     printer(f": model loaded in {time.perf_counter() - t0:.0f}s")
             t0 = time.perf_counter()
-            ids, out = forecast_window(predict, pw, tf_cfg, cfg.horizon, printer)
+            factory = covariate_factory(sales, calendar, pw, cfg.horizon) if with_cov else None
+            ids, out = forecast_window(predict, pw, tf_cfg, cfg.horizon, printer, factory)
             seconds = time.perf_counter() - t0
             save_cache(path, ids, out, seconds)
 
@@ -232,7 +296,7 @@ def load_references(
 ) -> dict[str, Any] | None:
     """Saved results of earlier phases (and the other TimesFM version, if run)."""
     models: dict[str, Any] = {}
-    sources = (*REFERENCE_REPORTS, *(n for n in MODEL_NAMES.values()))
+    sources = (*REFERENCE_REPORTS, *MODEL_NAMES.values(), MODEL_NAMES["3.0"] + COV_SUFFIX)
     for source in sources:
         path = reports_dir / f"{source}_{dataset}_{tag}.json"
         if path.is_file():
@@ -265,6 +329,7 @@ def write_report(
     tag: str,
     provenance: dict[str, str],
     reports_dir: Path,
+    covariates: bool = False,
 ) -> Path:
     """Write ``reports/timesfm_<v>_<dataset>_<tag>.md|json``. Numbers only, no conclusions."""
     median_entry = {
@@ -293,6 +358,14 @@ def write_report(
         *warning,
         f"- checkpoint: `{tf_cfg.checkpoints[version]}` ({LICENCES[version]})",
         f"- context: last {tf_cfg.context_days} days per series; forecasts clipped at 0",
+        *(
+            [
+                f"- covariates: {', '.join(PAST_FUTURE)} (past and future), "
+                f"{', '.join(PAST_ONLY)} (past only); univariate={tf_cfg.covariate_univariate}"
+            ]
+            if covariates
+            else []
+        ),
         f"- `{mean_res.name}` = mean forecast (scored); `{median_res.name}` = the model's own "
         "point forecast (median)",
         *(f"- {k}: `{v}`" for k, v in provenance.items()),
@@ -325,7 +398,7 @@ def write_report(
         "subset": tag,
         "provenance": provenance,
         "windows": list(mean_res.by_window),
-        "settings": tf_cfg.model_dump(mode="json") | {"version": version},
+        "settings": tf_cfg.model_dump(mode="json") | {"version": version, "covariates": covariates},
         "models": {
             r.name: {"mean": r.mean_metrics(), "by_window": r.by_window}
             for r in (mean_res, median_res)
@@ -345,6 +418,7 @@ def log_to_mlflow(
     dataset: str,
     tag: str,
     report: Path,
+    covariates: bool = False,
 ) -> list[str]:
     """One MLflow run per row (mean and median); returns the run ids."""
     import mlflow
@@ -363,6 +437,7 @@ def log_to_mlflow(
             "subset": tag,
             "zero_shot": "true",
             "possibly_memorised": str(dataset == "electricity").lower(),
+            "covariates": str(covariates).lower(),
         }
         with tracked_run(
             f"{res.name}-{dataset}", project.tracking, raw_cfg, data_version, tags
@@ -396,7 +471,12 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--forecasts-dir", default="data/interim/forecasts")
     parser.add_argument("--reports-dir", default="reports")
     parser.add_argument("--no-track", action="store_true", help="skip MLflow logging")
+    parser.add_argument(
+        "--covariates", action="store_true", help="3.0 with SNAP, event and price inputs (M5)"
+    )
     args = parser.parse_args(argv)
+    if args.covariates and args.model != "3.0":
+        parser.error("--covariates needs --model 3.0")
 
     cfg = load_backtest_config(args.backtest_config)
     tf_cfg = load_models_config(args.models_config).timesfm
@@ -415,15 +495,23 @@ def main(argv: list[str] | None = None) -> None:
     for dataset in ("m5", "electricity"):
         if args.dataset not in (dataset, "all"):
             continue
+        if args.covariates and dataset != "m5":
+            print(f"[{dataset}] skipped: covariates exist for M5 only")
+            continue
         folder = prepared_dir(args.processed_dir, dataset, data_cfg)
         columns = M5_COLUMNS if dataset == "m5" else ["unique_id", "ds", "y"]
+        if args.covariates:
+            columns = [*columns, "sell_price"]
         sales, series = load_sales(folder, columns=columns), load_series(folder)
+        calendar = load_calendar(folder) if args.covariates else None
+        if args.covariates and calendar is None:
+            raise SystemExit(f"[{dataset}] no calendar.parquet in {folder}")
         tag, version = folder.name, dataset_version(folder)
         provenance = {"dataset_version": version, "config_hash": config_hash(raw_cfg)}
         started = time.perf_counter()
         cache_root = Path(tf_cfg.cache_dir) / dataset / tag
         mean_res, median_res = run_timesfm(
-            sales, cfg, tf_cfg, args.model, dataset, version, cache_root
+            sales, cfg, tf_cfg, args.model, dataset, version, cache_root, calendar=calendar
         )
         own = {mean_res.name, median_res.name}
         references = load_references(reports, dataset, tag, own)

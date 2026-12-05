@@ -35,6 +35,7 @@ DEFAULT_MODELS = (
     "dlinear",
     "timesfm_2p5",
     "timesfm_3p0",
+    "timesfm_3p0_cov",
     "seasonal_mean",
     "seasonal_naive",
     "tsb",
