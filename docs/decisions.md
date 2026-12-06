@@ -776,3 +776,12 @@ windows; thresholds fixed before the first run.**
   is rewritten for three readers (results, how it works, where every number comes from), with a
   model card (`docs/model_card.md`); `tests/test_docs.py` fails if their headline numbers stop
   matching `reports/final_*.json`.
+- **Addendum (12c):** a fresh clone of the repository, pointed at the same data, regenerated every
+  committed report exactly (`git diff` empty) except the validation scoreboard, which gained the
+  two `ens_lgbm_tfm3` rows: it had been committed in Phase 9, before the ensemble's forecasts
+  existed; every other number in it was unchanged. It was refreshed, and v1.0.0 was tagged.
+- **Fix (after v1.0.0):** the MLflow experiment stores its artifact folder as an absolute host
+  path, but `make docker-forecast` mounted it at `/app/mlartifacts`, so that run's metrics and
+  tags reached `mlflow.db` while its artifact files stayed inside the container and were lost.
+  The folder is now mounted at its host path. The README is rewritten in plain language, with a
+  glossary and a section on checking every number in the reports and in MLflow.

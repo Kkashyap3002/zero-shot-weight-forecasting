@@ -152,7 +152,9 @@ UV_VERSION := $(shell uv --version 2>/dev/null | cut -d' ' -f2)
 BUILD_ARGS  = --build-arg GIT_COMMIT=$(GIT_COMMIT) --build-arg GIT_DIRTY=$(GIT_DIRTY) \
               $(if $(UV_VERSION),--build-arg UV_VERSION=$(UV_VERSION))
 MOUNTS      = -v "$(CURDIR)/data:/app/data" -v "$(CURDIR)/reports:/app/reports" \
-              -v "$(CURDIR)/mlflow.db:/app/mlflow.db" -v "$(CURDIR)/mlartifacts:/app/mlartifacts"
+              -v "$(CURDIR)/mlflow.db:/app/mlflow.db" \
+              -v "$(CURDIR)/mlartifacts:$(CURDIR)/mlartifacts"
+# mlartifacts is mounted at its host path: the MLflow experiment stores that absolute path
 
 docker-build:  ## [Phase 11c] Build the runtime image (records the commit and whether the tree is clean)
 	docker build --target runtime -t $(IMAGE):latest $(BUILD_ARGS) .
