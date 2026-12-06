@@ -1,0 +1,33 @@
+{
+  "model": "dlinear",
+  "dataset": "m5",
+  "window": "test",
+  "test_start": "2016-04-25",
+  "test_end": "2016-05-22",
+  "metrics": {
+    "wrmsse": 0.7728424106566539,
+    "rmsse_total": 0.7181418018266589,
+    "rmsse_state_id": 0.7162133654409243,
+    "rmsse_store_id": 0.779203200045476,
+    "rmsse_cat_id": 0.7181602107788975,
+    "rmsse_dept_id": 0.7298936395376934,
+    "rmsse_state_id__cat_id": 0.7377049630202308,
+    "rmsse_state_id__dept_id": 0.7714015755773522,
+    "rmsse_store_id__cat_id": 0.7994520913880102,
+    "rmsse_store_id__dept_id": 0.8185281066237514,
+    "rmsse_item_id": 0.8346662770595203,
+    "rmsse_item_id__state_id": 0.8271117533353642,
+    "rmsse_unique_id": 0.8236319432459667,
+    "mae": 1.0136507941637052,
+    "rmse": 2.044477498123769,
+    "bias": -0.07471874048763819,
+    "unscorable_series": 0.0,
+    "scored_rows": 42560.0,
+    "fit_seconds": 563.9273571560043,
+    "best_epoch": 6.0,
+    "n_train_pairs": 1033244.0,
+    "train_loss_dlinear": 1.7083991395885199,
+    "train_loss_closed_form": 1.7077752140163376,
+    "loss_gap_pct": 0.0365344084550171
+  }
+}

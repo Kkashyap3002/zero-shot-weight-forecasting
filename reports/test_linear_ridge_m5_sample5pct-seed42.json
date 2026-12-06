@@ -1,0 +1,28 @@
+{
+  "model": "linear_ridge",
+  "dataset": "m5",
+  "window": "test",
+  "test_start": "2016-04-25",
+  "test_end": "2016-05-22",
+  "metrics": {
+    "wrmsse": 0.7714017083172579,
+    "rmsse_total": 0.7169764161495263,
+    "rmsse_state_id": 0.7134405178486818,
+    "rmsse_store_id": 0.7779641478287763,
+    "rmsse_cat_id": 0.7141200038735626,
+    "rmsse_dept_id": 0.7254557350024635,
+    "rmsse_state_id__cat_id": 0.7362454858220245,
+    "rmsse_state_id__dept_id": 0.7690135930213797,
+    "rmsse_store_id__cat_id": 0.7999325090534658,
+    "rmsse_store_id__dept_id": 0.8178316190170941,
+    "rmsse_item_id": 0.8347708823165012,
+    "rmsse_item_id__state_id": 0.8272397588272677,
+    "rmsse_unique_id": 0.8238298310463507,
+    "mae": 1.0145981779127076,
+    "rmse": 2.043632388761299,
+    "bias": -0.06958435265708142,
+    "unscorable_series": 0.0,
+    "scored_rows": 42560.0,
+    "fit_seconds": 197.85100693901768
+  }
+}

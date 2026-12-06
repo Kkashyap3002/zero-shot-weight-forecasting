@@ -1,0 +1,28 @@
+{
+  "model": "croston_sba",
+  "dataset": "m5",
+  "window": "test",
+  "test_start": "2016-04-25",
+  "test_end": "2016-05-22",
+  "metrics": {
+    "wrmsse": 1.0332391913281957,
+    "rmsse_total": 1.2313216740649628,
+    "rmsse_state_id": 1.1470406856594,
+    "rmsse_store_id": 1.0510769958750916,
+    "rmsse_cat_id": 1.1612411298165712,
+    "rmsse_dept_id": 1.1206571670171315,
+    "rmsse_state_id__cat_id": 1.0851750201823582,
+    "rmsse_state_id__dept_id": 1.049816319220523,
+    "rmsse_store_id__cat_id": 0.9892455295126069,
+    "rmsse_store_id__dept_id": 0.9598559199766451,
+    "rmsse_item_id": 0.8771898965507571,
+    "rmsse_item_id__state_id": 0.8651635091852875,
+    "rmsse_unique_id": 0.8610864488770134,
+    "mae": 1.0499865237469026,
+    "rmse": 2.116170432282534,
+    "bias": -0.06894626129766182,
+    "unscorable_series": 0.0,
+    "scored_rows": 42560.0,
+    "fit_seconds": 0.28876039903843775
+  }
+}

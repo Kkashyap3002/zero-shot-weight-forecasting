@@ -1,0 +1,25 @@
+{
+  "runs": [
+    {
+      "time_utc": "2026-12-05T23:38:44+00:00",
+      "git_commit": "4a3429a7544ea0ca669866e331f539bcd090081f",
+      "plan_sha256": "a3c94cbfd44ed4a912a90336d90d0d72087b6caa7ca775c767432863094f3335",
+      "locked_window": [
+        "2016-04-25",
+        "2016-05-22"
+      ],
+      "ran": [
+        "baselines",
+        "linear_ridge",
+        "lightgbm",
+        "lightgbm_tuned",
+        "dlinear",
+        "timesfm_3p0",
+        "timesfm_2p5"
+      ],
+      "skipped": [],
+      "redone": [],
+      "not_for_dataset": []
+    }
+  ]
+}

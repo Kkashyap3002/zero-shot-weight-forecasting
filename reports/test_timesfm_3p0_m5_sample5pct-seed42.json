@@ -1,0 +1,30 @@
+{
+  "model": "timesfm_3p0",
+  "dataset": "m5",
+  "window": "test",
+  "test_start": "2016-04-25",
+  "test_end": "2016-05-22",
+  "metrics": {
+    "wrmsse": 0.8468427115475787,
+    "rmsse_total": 0.9001654264279128,
+    "rmsse_state_id": 0.8630951696232854,
+    "rmsse_store_id": 0.8580341347079498,
+    "rmsse_cat_id": 0.8684170280830331,
+    "rmsse_dept_id": 0.8492433071781705,
+    "rmsse_state_id__cat_id": 0.8223475006086773,
+    "rmsse_state_id__dept_id": 0.8304965601396992,
+    "rmsse_store_id__cat_id": 0.8440795967453462,
+    "rmsse_store_id__dept_id": 0.8504445207858743,
+    "rmsse_item_id": 0.8295622449492429,
+    "rmsse_item_id__state_id": 0.8239780413708229,
+    "rmsse_unique_id": 0.8222490079509301,
+    "mae": 1.006788631215509,
+    "rmse": 2.0682758512151493,
+    "bias": -0.1192487078885088,
+    "unscorable_series": 0.0,
+    "scored_rows": 42560.0,
+    "coverage_80": 0.8618656015037593,
+    "width_80": 3.06131215908018,
+    "forecast_seconds": 1109.8878385649878
+  }
+}

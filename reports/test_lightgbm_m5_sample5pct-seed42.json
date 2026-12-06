@@ -1,0 +1,30 @@
+{
+  "model": "lightgbm",
+  "dataset": "m5",
+  "window": "test",
+  "test_start": "2016-04-25",
+  "test_end": "2016-05-22",
+  "metrics": {
+    "wrmsse": 0.6870425017591805,
+    "rmsse_total": 0.4950727448985428,
+    "rmsse_state_id": 0.5469889954275633,
+    "rmsse_store_id": 0.6922361171681476,
+    "rmsse_cat_id": 0.5386708795743879,
+    "rmsse_dept_id": 0.5878740082792747,
+    "rmsse_state_id__cat_id": 0.6263730748078908,
+    "rmsse_state_id__dept_id": 0.6929605729850895,
+    "rmsse_store_id__cat_id": 0.752152024529296,
+    "rmsse_store_id__dept_id": 0.791405283298938,
+    "rmsse_item_id": 0.8451774874233338,
+    "rmsse_item_id__state_id": 0.8396528684269418,
+    "rmsse_unique_id": 0.8359459642907596,
+    "mae": 1.0373323455550516,
+    "rmse": 2.0705196673633455,
+    "bias": -0.06099374974700305,
+    "unscorable_series": 0.0,
+    "scored_rows": 42560.0,
+    "fit_seconds": 45.90007309499197,
+    "feature_seconds": 6.21696323400829,
+    "n_train_rows": 1078147.0
+  }
+}
