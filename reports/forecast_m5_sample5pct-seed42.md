@@ -4,7 +4,7 @@ Daily unit sales for 1,520 item x store series, 2016-05-23 to 2016-06-19 (28 day
 
 ## Provenance
 
-- git_commit: `8398c71bd1e6908f33329dc5eef97366bbe1fe62`
+- git_commit: `906480806348305b709fca73aaddec1789556aa9`
 - dataset_version: `m5-raw-838f4674ff33`
 - config_hash: `117f98379c46`
 - model: `lightgbm_tuned`, retrained on all history with the tuned settings (D-064)
