@@ -584,3 +584,28 @@ validation WRMSSE 0.7724 (val_3 0.7941, val_2 0.7727, val_1 0.7505) against 0.72
 - Runtime estimate (about 1 to 1.5 hours, +-50%): TimesFM about 25 min per model for one window
   (the 1.3 h of 8b was three windows), DLinear about 10 min, LightGBM two runs of a few minutes,
   the rest minutes.
+
+**D-063: How the final report applies the frozen plan (written before the bootstrap ran).**
+Written after `make final-run` printed the test WRMSSE of every model, but before any bootstrap,
+test-window WSPL or business number was computed. It only settles details the plan leaves
+implicit; it changes none of the plan's rules.
+- **Bootstrap:** item x store series are drawn with replacement; every aggregation level is
+  rebuilt from the drawn series (a series drawn twice counts twice in its store, state and the
+  total), with scales and weights recomputed exactly as the scorer does. Implemented as
+  count-weighted sums of per-series panels (`evaluation/bootstrap.py`): with every count 1 it
+  equals the scorer to machine precision, and for other counts it equals the scorer run on
+  physically duplicated series (both tested). WRMSSE: 500 resamples; WSPL and item x store
+  RMSSE: 2,000; each with its own generator seeded 42. Intervals are 95% percentile intervals.
+- **WSPL entries:** each model's entry is its method with the lowest validation WSPL in Phase 9
+  (`timesfm_3p0 / cqr`, `lightgbm_tuned / point`). Calibration on test: `all` = val_3 + val_2 +
+  val_1, `last` = val_1.
+- **WSPL window wins:** WSPL exists for val_2, val_1 and test only (val_3 has no earlier window
+  to calibrate on), so the plan's "at least 3 window wins" means all three.
+- **Item x store RMSSE** gets an interval but no verdict: the plan names WRMSSE and WSPL as the
+  primary comparison.
+- **Business table:** each entry's conformal 0.835 / 0.975 / 0.995 quantiles are the stock levels;
+  dollars use each item's sell price on the day, totals over the 28 days and 1,520 series.
+- Electricity is not part of the final run or report (debug set, D-051).
+- Already visible when this was written: `lightgbm_tuned` has lower WRMSSE than `timesfm_3p0` in
+  all 4 windows (test 0.6869 against 0.8468), and tuned and untuned LightGBM are level on test
+  (0.6869 against 0.6870) although tuning gained 0.012 on validation.

@@ -21,7 +21,7 @@ after they've been produced by logged MLflow runs.
 | 7 | 7a closed-form linear model (DLinear's best case under squared error), 7b DLinear in PyTorch | ✅ |
 | 8 | TimesFM 2.5 and 3.0 zero-shot: 8a CPU probe, 8b backtest, 8c 3.0 with covariates | ✅ |
 | 9 | Conformal quantiles for every model (split conformal + CQR, scaled and grouped by horizon) | ✅ |
-| 10 | Comparison, significance tests, ablations, business translation: 10a frozen plan ✅, 10b guarded test run (code ready) | 🔶 |
+| 10 | Comparison, significance tests, ablations, business translation: 10a frozen plan ✅, test run ✅, final report (code ready) | 🔶 |
 | 11 | Orchestration, Docker, drift monitoring | |
 | 12 | Tests, docs, reproducibility check | |
 
@@ -68,6 +68,7 @@ make scoreboard          # rescore every saved forecast with the same scales and
 make conformal           # conformal quantiles, WSPL and interval coverage for every model
 make ensemble            # the pre-declared LightGBM + TimesFM average, checked on validation
 make final-run           # score every frozen model ONCE on the locked test window (guarded)
+make final               # final comparison: bootstrap, conformal on test, business table
 ```
 
 `make help` lists every target. Pipeline stage targets that aren't built yet (`features`, `train`, `evaluate`, `report`) exit
