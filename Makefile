@@ -16,7 +16,7 @@ SUBSET_ARG = $(if $(SUBSET),--subset $(SUBSET),)
 .DEFAULT_GOAL := help
 .PHONY: help setup lock lint format test cov check mlflow-check mlflow-ui \
         data data-verify data-card prepare clean eda backtest-plan baselines lightgbm horizon tune \
-        lightgbm-tuned linear dlinear probe-timesfm timesfm probe-timesfm-cov timesfm-cov scoreboard conformal ensemble final-run final forecast monitor features train evaluate report clean-cache
+        lightgbm-tuned linear dlinear probe-timesfm timesfm probe-timesfm-cov timesfm-cov scoreboard conformal ensemble final-run final forecast monitor docker-build docker-forecast docker-test features train evaluate report clean-cache
 
 help:  ## List available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -137,14 +137,34 @@ monitor:  ## [Phase 11b] Drift monitoring: input-drift PSI + replay of the score
 features:  ## [Phase 6] Features are built inside `make lightgbm`, one set per backtest window
 	@echo "features are built per window inside: make lightgbm"; exit 1
 
-train:  ## [Phase 11] One command for every model (for now: make baselines / lightgbm / linear / dlinear / timesfm)
-	@echo "make train: not implemented yet (Phase 11); run the per-model targets"; exit 1
+train:  ## [Phase 11] Production training happens inside `make forecast`; backtests: per-model targets
+	@echo "production model: make forecast; backtests: make baselines / lightgbm / linear / dlinear / timesfm"; exit 1
 
-evaluate:  ## [Phase 10] Final comparison on the test window (Phase 9 intervals: make conformal)
-	@echo "make evaluate: not implemented yet (Phase 10); intervals: make conformal"; exit 1
+evaluate: final  ## [Phase 10] Same as `make final` (the test window itself: make final-run, once)
 
-report:  ## [Phase 10] Build figures and tables
-	@echo "make report: not implemented yet (Phase 10)"; exit 1
+report: final monitor  ## [Phases 10-11] Final comparison and monitoring reports
+
+# ------------------------------------------------------------------ docker (Phase 11c, D-067)
+IMAGE      ?= forecast-lab
+GIT_COMMIT := $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
+GIT_DIRTY  := $(shell git status --porcelain --untracked-files=no 2>/dev/null | wc -l | tr -d ' ')
+UV_VERSION := $(shell uv --version 2>/dev/null | cut -d' ' -f2)
+BUILD_ARGS  = --build-arg GIT_COMMIT=$(GIT_COMMIT) --build-arg GIT_DIRTY=$(GIT_DIRTY) \
+              $(if $(UV_VERSION),--build-arg UV_VERSION=$(UV_VERSION))
+MOUNTS      = -v "$(CURDIR)/data:/app/data" -v "$(CURDIR)/reports:/app/reports" \
+              -v "$(CURDIR)/mlflow.db:/app/mlflow.db" -v "$(CURDIR)/mlartifacts:/app/mlartifacts"
+
+docker-build:  ## [Phase 11c] Build the runtime image (records the commit and whether the tree is clean)
+	docker build --target runtime -t $(IMAGE):latest $(BUILD_ARGS) .
+
+docker-forecast:  ## [Phase 11c] Run the production forecast inside the image (every stage rerun)
+	mkdir -p data reports mlartifacts && touch mlflow.db
+	docker run --rm --user "$$(id -u):$$(id -g)" $(MOUNTS) $(IMAGE):latest \
+		forecast_lab.pipeline.forecast --force validate,train,calibrate,publish
+
+docker-test:  ## [Phase 11c] Build the test image and run the test suite inside it
+	docker build --target test -t $(IMAGE):test $(BUILD_ARGS) .
+	docker run --rm $(IMAGE):test
 
 # ------------------------------------------------------------------ housekeeping
 clean-cache:  ## Remove Python / tool caches (not data, not MLflow)

@@ -10,6 +10,7 @@ and the old ``./mlruns`` file store is deprecated (3.13+ raises unless
 
 from __future__ import annotations
 
+import os
 import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -33,14 +34,25 @@ def _git(*args: str, cwd: str | Path | None = None) -> str | None:
     return out.stdout.strip()
 
 
+# A Docker image has no .git folder; `make docker-build` bakes the commit in (D-067).
+BUILD_COMMIT_ENV = "FORECAST_LAB_GIT_COMMIT"
+BUILD_DIRTY_ENV = "FORECAST_LAB_GIT_DIRTY"
+
+
 def get_git_commit(cwd: str | Path | None = None) -> str:
-    """Return the current commit SHA, or ``"unknown"`` outside a git repo."""
-    return _git("rev-parse", "HEAD", cwd=cwd) or "unknown"
+    """Current commit SHA; without a repo, the commit baked into the image; else ``"unknown"``."""
+    return _git("rev-parse", "HEAD", cwd=cwd) or os.environ.get(BUILD_COMMIT_ENV) or "unknown"
 
 
 def is_git_dirty(cwd: str | Path | None = None) -> bool:
-    """True if tracked files have uncommitted changes (results may not be reproducible)."""
+    """True if tracked files have uncommitted changes (results may not be reproducible).
+
+    Without a repo, the image's build-time flag decides: anything but ``"0"`` means the image
+    was built from uncommitted changes.
+    """
     status = _git("status", "--porcelain", "--untracked-files=no", cwd=cwd)
+    if status is None and BUILD_DIRTY_ENV in os.environ:
+        return os.environ[BUILD_DIRTY_ENV].strip() != "0"
     return bool(status)
 
 

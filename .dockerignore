@@ -1,0 +1,20 @@
+# Keep the build context small and free of data, secrets and local state (D-067).
+.git
+.venv
+.env
+.env.*
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.coverage
+htmlcov
+# data and results are mounted at run time, never baked into the image
+data
+reports
+mlflow.db
+mlartifacts
+mlruns
+optuna.db
+optuna.db-journal
+notebooks
+*.log

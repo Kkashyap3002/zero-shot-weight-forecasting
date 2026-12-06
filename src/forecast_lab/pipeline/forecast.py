@@ -476,8 +476,10 @@ def main(argv: list[str] | None = None) -> None:
         trust=load_trust(reports / f"final_{dataset}_{tag}.json", prod),
     )
     commit = None if is_git_dirty() else get_git_commit()
+    if commit == "unknown":  # no repo and no baked-in commit: nothing to key a cache on
+        commit = None
     if commit is None:
-        print("[forecast] uncommitted changes: caching is off and the card records no commit")
+        print("[forecast] no clean commit known: caching is off and the card records no commit")
     raw_cfg = deep_merge(
         deep_merge(load_yaml(args.base_config), load_yaml(args.backtest_config)),
         {"production": prod.model_dump(mode="json"), "lightgbm": lgb_cfg.model_dump(mode="json")},

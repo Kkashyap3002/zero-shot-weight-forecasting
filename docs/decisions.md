@@ -717,3 +717,32 @@ windows; thresholds fixed before the first run.**
   performance reads "awaiting actuals".
 - The forecast card now reads the test-window accuracy and coverage from the final report
   instead of having them typed in.
+- **Addendum (after the first run):** the latest block (2016-04-25 to 05-22) shows PSI 0.145 on
+  mean demand and 0.105 on zero share (warn). Direction, checked afterwards: mean demand per
+  series-day 1.447 against 1.294 over the year before and 1.250 in the same weeks a year earlier
+  (+16% year on year, so not only the season); median share of zero days 0.571 against 0.643.
+  The cause is not known from these numbers. The same days are the test window, where the model
+  scored 0.6869 with coverage on target, so this input shift did not hurt accuracy: an input
+  warning is a prompt to look, and only the performance checks can show damage.
+
+**D-067: One Docker image, built from the lockfile; data and results are mounted, not copied.**
+`Dockerfile` (root), `.dockerignore`, `make docker-build`, `make docker-forecast`,
+`make docker-test`; details in `docker/README.md`.
+- **Stages:** `builder` (uv installs dependencies from `uv.lock` first, cached, then the project
+  non-editable, no dev tools), `runtime` (slim Python, the virtualenv, `configs/` and `docs/`,
+  `libgomp1` for LightGBM, non-root user), `test` (builder plus dev tools and git; runs pytest).
+  Patterns follow uv's Docker guide (lockfile sync in two layers, cache mount, bytecode, the
+  image's own Python). The uv version defaults to the one installed locally.
+- **No data in the image:** `data/`, `reports/`, `mlflow.db` and `mlartifacts/` are excluded
+  from the build context and mounted at run time. This keeps the image small and shareable while
+  the M5 licence check is open (D-011), and results land in the working copy. The container runs
+  as the calling user so mounted files keep their owner.
+- **Provenance inside the image:** with no `.git` folder, the build passes the commit and the
+  number of changed tracked files; `tracking.get_git_commit` and `is_git_dirty` fall back to them
+  only when git cannot answer, so local runs are unchanged. An unknown commit turns pipeline
+  caching off.
+- `make docker-forecast` forces every stage to rerun, so the container really trains and does
+  not reuse stages computed outside it.
+- Static tests check the stages, the non-root user, the ignored paths and the commit fallback;
+  the image itself is tested by `make docker-test` on a machine with Docker (the development
+  sandbox has none).
