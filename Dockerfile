@@ -51,12 +51,14 @@ COPY --from=builder /app/.venv /app/.venv
 COPY configs ./configs
 COPY docs ./docs
 # The image has no .git folder: the build records the commit and whether the tree was clean.
+# GIT_PYTHON_REFRESH=quiet stops MLflow warning that it cannot find git (there is none, on purpose).
 ARG GIT_COMMIT=unknown
 ARG GIT_DIRTY=1
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     HOME=/home/app \
     MPLCONFIGDIR=/tmp/matplotlib \
+    GIT_PYTHON_REFRESH=quiet \
     FORECAST_LAB_GIT_COMMIT=${GIT_COMMIT} \
     FORECAST_LAB_GIT_DIRTY=${GIT_DIRTY}
 USER app

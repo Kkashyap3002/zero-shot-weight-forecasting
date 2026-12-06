@@ -43,6 +43,7 @@ def test_runtime_stage_is_small_non_root_and_records_its_commit():
     assert re.search(r"(?m)^USER app$", runtime)
     assert "FORECAST_LAB_GIT_COMMIT=${GIT_COMMIT}" in runtime
     assert "FORECAST_LAB_GIT_DIRTY=${GIT_DIRTY}" in runtime
+    assert "GIT_PYTHON_REFRESH=quiet" in runtime  # no git in the image, on purpose
 
 
 def test_data_secrets_and_local_state_stay_out_of_the_build_context():

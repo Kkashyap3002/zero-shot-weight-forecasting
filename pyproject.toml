@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "forecast-lab"
-version = "0.1.0"
+version = "1.0.0"
 description = "Zero-shot TimesFM vs tuned LightGBM vs DLinear on M5, with rolling-origin backtests and conformal intervals."
 readme = "README.md"
 authors = [{ name = "Kishan Kashyap" }]
@@ -103,3 +103,6 @@ markers = [
 [tool.coverage.run]
 source = ["forecast_lab"]
 branch = true
+
+[tool.coverage.report]
+skip_empty = true

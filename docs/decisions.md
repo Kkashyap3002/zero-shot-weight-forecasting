@@ -746,3 +746,26 @@ windows; thresholds fixed before the first run.**
 - Static tests check the stages, the non-root user, the ignored paths and the commit fallback;
   the image itself is tested by `make docker-test` on a machine with Docker (the development
   sandbox has none).
+- **Addendum (after the first image build):** the production forecast trained locally (commit
+  8398c71) and inside the image (commit 9064808, which changed only provenance code) are
+  bit-for-bit identical: 42,560 rows, maximum absolute difference 0.0 for the point forecast and
+  all nine quantiles. The full suite (282 tests) passes inside the test image as locally. The
+  first build took about 30 minutes, mostly copying the virtualenv and exporting layers, not
+  downloading; the runtime image is 2.63 GB on disk (575 MB compressed). MLflow's warning that
+  it cannot find git inside the image is silenced (`GIT_PYTHON_REFRESH=quiet`): the image has
+  no git on purpose, and provenance comes from the baked-in commit.
+
+## Phase 12: release (2026-12-06)
+
+**D-068: Release 1.0.0; nothing new is evaluated after the test window was spent.**
+- **No new models now.** Phase 5's open items (ETS/Theta, a yearly-seasonal baseline) and the
+  level-aware LightGBM + TimesFM combination of D-061 are listed as future work, not added: any
+  model built after the test results are known cannot be judged fairly on that window, because
+  it would be chosen knowing what it had to beat. A fair check for them would need new unseen
+  data, such as the competition's later 28 days (a Kaggle late submission, or the organisers'
+  released actuals, scored under a plan frozen first).
+- **CI** (green on every recent commit, about a minute per run) now also reports test coverage.
+  A coverage floor is set from a measured value, a few points below it, so coverage cannot drop
+  unnoticed; it is a signal of untested code, not a target.
+- **Version** 1.0.0 in `pyproject.toml` and `forecast_lab.__version__` (a test keeps them equal),
+  `CHANGELOG.md`, and a git tag `v1.0.0` as the fixed snapshot the write-up points to.
