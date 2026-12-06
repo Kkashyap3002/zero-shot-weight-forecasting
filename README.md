@@ -4,8 +4,41 @@
 > well-tuned LightGBM global model, on which kinds of series, and how well calibrated are the
 > uncertainty intervals?
 
-Status: 🚧 **Phases 0-9 complete (validation windows only; the test window stays locked until Phase 10). Point accuracy, M5 WRMSSE: tuned LightGBM 0.7201, closed-form linear 0.8189, best baseline 0.8347, DLinear 0.8427, zero-shot TimesFM 2.5/3.0 0.8938/0.8940 (best of all at item x store, weakest at aggregated levels); covariates did not help TimesFM (0.9073). Uncertainty, item x store WSPL with conformal quantiles: TimesFM 0.2509 (best), tuned LightGBM 0.2656.** Results, figures and findings will appear here only
-after they've been produced by logged MLflow runs.
+Status: 🚧 **Phases 0-10 complete; 11 (pipeline, Docker, drift) and 12 (packaging, docs) to
+go.** Every number below comes from a logged run; the test window was scored once, under a
+plan frozen before any test run (`docs/test_plan.md`).
+
+## Results (M5, 1,520-series sample, locked test window 2016-04-25 to 2016-05-22)
+
+**Answer: it depends on the level.** Tuned LightGBM is clearly better across the hierarchy;
+zero-shot TimesFM 3.0 is better for item-level probabilistic forecasts.
+
+| Comparison (TimesFM 3.0 vs tuned LightGBM) | TimesFM 3.0 | LightGBM | 95% bootstrap interval of the gap | Window wins | Verdict (plan rule) |
+|---|---|---|---|---|---|
+| WRMSSE, all 12 levels | 0.8468 | **0.6869** | +0.083 to +0.160 | LightGBM 4 of 4 | LightGBM better |
+| WSPL, item x store (conformal quantiles) | **0.2440** | 0.2551 | -0.016 to -0.007 | TimesFM 3 of 3 | TimesFM 3.0 better |
+| RMSSE, item x store | **0.8222** | 0.8360 | -0.025 to -0.003 | | reported only |
+
+| Test WRMSSE | | Test WRMSSE | |
+|---|---|---|---|
+| tuned LightGBM | **0.6869** | TimesFM 2.5 (no claims: likely saw M5) | 0.8426 |
+| LightGBM, untuned | 0.6870 | TimesFM 3.0 zero-shot | 0.8468 |
+| closed-form linear (ridge) | 0.7714 | seasonal naive | 0.9461 |
+| DLinear | 0.7728 | naive | 1.5854 |
+| seasonal mean (best baseline) | 0.8238 | | |
+
+- TimesFM 3.0 beats LightGBM from the item x state level down, and loses from store x
+  department up (total level 0.900 against 0.499). It under-forecasts more (bias -0.119 against
+  -0.062).
+- Used as stock levels, TimesFM 3.0's conformalized 97.5% quantiles hold about 13% less excess
+  inventory than LightGBM's (\$554k against \$636k over the sample and window) at the same
+  stockout rate (2.5% against 2.4%); at 99.5%, about 23% less (\$1.16M against \$1.50M).
+- Hyperparameter tuning gained 0.012 WRMSSE on validation and nothing on test (0.6869 against
+  0.6870).
+- Covariates (SNAP, events, price) made TimesFM 3.0 worse on validation (0.9073 against 0.8940),
+  and an equal-weight LightGBM + TimesFM average failed its pre-declared rule; neither was run
+  on test.
+- Full tables: `reports/final_m5_sample5pct-seed42.md`; reasoning: `docs/decisions.md` (D-064).
 
 ## Roadmap
 
@@ -21,7 +54,7 @@ after they've been produced by logged MLflow runs.
 | 7 | 7a closed-form linear model (DLinear's best case under squared error), 7b DLinear in PyTorch | ✅ |
 | 8 | TimesFM 2.5 and 3.0 zero-shot: 8a CPU probe, 8b backtest, 8c 3.0 with covariates | ✅ |
 | 9 | Conformal quantiles for every model (split conformal + CQR, scaled and grouped by horizon) | ✅ |
-| 10 | Comparison, significance tests, ablations, business translation: 10a frozen plan ✅, test run ✅, final report (code ready) | 🔶 |
+| 10 | Comparison, significance tests, ablations, business translation | ✅ |
 | 11 | Orchestration, Docker, drift monitoring | |
 | 12 | Tests, docs, reproducibility check | |
 

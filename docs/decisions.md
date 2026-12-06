@@ -609,3 +609,55 @@ implicit; it changes none of the plan's rules.
 - Already visible when this was written: `lightgbm_tuned` has lower WRMSSE than `timesfm_3p0` in
   all 4 windows (test 0.6869 against 0.8468), and tuned and untuned LightGBM are level on test
   (0.6869 against 0.6870) although tuning gained 0.012 on validation.
+
+**D-064: Phase 10 result: LightGBM is better across the hierarchy, TimesFM 3.0 for item-level
+probabilistic forecasts.**
+`make final` on the test window (2016-04-25 to 2016-05-22), scored once on commit 4a3429a under
+the frozen plan (SHA-256 a3c94cbf...).
+- **Primary comparison, by the plan's rule** (95% bootstrap interval excludes 0 *and* enough
+  window wins):
+  - WRMSSE: `lightgbm_tuned` 0.6869 against `timesfm_3p0` 0.8468; interval of the gap +0.083 to
+    +0.160; LightGBM lower in 4 of 4 windows and in every resample. **LightGBM better.**
+  - WSPL (item x store, conformal quantiles): `timesfm_3p0 / cqr` 0.2440 against
+    `lightgbm_tuned / point` 0.2551; interval -0.0155 to -0.0066; TimesFM lower in 3 of 3
+    windows. **TimesFM 3.0 better.**
+  - Item x store RMSSE (no rule): 0.8222 against 0.8360, interval -0.025 to -0.003.
+- **The WRMSSE interval is shifted toward 0, so it is conservative.** The observed gap (0.160)
+  sits at the interval's top. Checked after the run: bootstrap means are 0.7278 for LightGBM
+  (full sample 0.6869, +0.041), 0.8502 for TimesFM 3.0 (+0.003), 0.7905 for `linear_ridge`
+  (+0.019); the mean gap is 0.122. Explanation: LightGBM's accuracy at aggregated levels relies
+  on errors cancelling across series, and drawing series with replacement breaks part of that;
+  TimesFM's aggregate error is mostly a steady under-forecast, which resampling does not change.
+  The interval method is kept as pre-registered; a bias-corrected interval would only move it
+  away from 0.
+- **By level:** TimesFM 3.0 is ahead from item x state down (item 0.830 against 0.844, item x
+  state 0.824 against 0.839) and behind from store x department up (0.850 against 0.788; total
+  0.900 against 0.499). Bias -0.119 against -0.062.
+- **Same order as validation, all models lower on test** (LightGBM -0.033, TimesFM 3.0 -0.047
+  against their validation means): an easier window, not a change in ranking.
+- **Tuning did not carry over:** `lightgbm_tuned` 0.6869 against untuned 0.6870 (interval
+  -0.012 to +0.010), after a 0.012 gain on validation.
+- **Other models (no claims):** `linear_ridge` 0.7714 and DLinear 0.7728 are behind LightGBM but
+  ahead of every baseline and of TimesFM; TimesFM 2.5 0.8426 (likely saw M5, D-060). All
+  forecast weeks: week 3 is the hardest for every model.
+- **Calibration on test:** conformal intervals stay close to nominal (95%: 0.948-0.958; 99%:
+  0.990-0.993; point-based 50%: 0.48-0.51); CQR over-covers the 50% interval again (0.53-0.56).
+  The unchanged empirical quantiles under-cover at 99% (0.971). The lower quantiles' hit rates
+  are about 0.54 for every model because demand is 0 on about half the item-days and every lower
+  quantile is clipped at 0, so `y <= q` holds there: zero-heavy data, not miscalibration.
+- **Business translation** (order-up-to levels from the conformal quantiles; dollars are totals
+  over 1,520 series and 28 days; each day is scored on its own, without carrying stock over, so
+  this compares forecasts, not a full inventory policy): at 97.5%, TimesFM 3.0 with CQR holds
+  12.8% less excess (\$554k against \$636k) at a similar stockout rate (2.51% against 2.42%) and
+  similar shortfall (\$8.5k against \$8.4k); at 99.5%, 22.9% less (\$1.16M against \$1.50M) with
+  stockouts 0.48% against 0.49%. At 83.5% the stockout rates differ (14.5% against 17.4%), so the
+  two are not compared there.
+- **Point errors in units and dollars** favour TimesFM (MAE 1.01 against 1.04; its median 0.95),
+  as MAE rewards forecasts near the median on intermittent data (D-021); WRMSSE is the headline.
+- **What this supports:** for hierarchy-wide planning (stores, departments, totals) a tuned global
+  LightGBM is clearly better than zero-shot TimesFM 3.0 on this data; for item-level safety stock,
+  TimesFM 3.0's own quantile shape, conformalized, is better calibrated per unit of width. One
+  spring window, a 5% sample, one seed (plan, section 6).
+- **Future work, not pre-registered:** a level-aware combination (TimesFM at item level,
+  LightGBM for aggregates, reconciled), bias correction from pre-origin data, the full 30,490
+  series.
