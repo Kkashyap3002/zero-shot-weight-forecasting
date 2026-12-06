@@ -4,7 +4,7 @@ Daily unit sales for 1,520 item x store series, 2016-05-23 to 2016-06-19 (28 day
 
 ## Provenance
 
-- git_commit: `bb984df1d05d1d3f3485d24c4a088eda993e4124`
+- git_commit: `8398c71bd1e6908f33329dc5eef97366bbe1fe62`
 - dataset_version: `m5-raw-838f4674ff33`
 - config_hash: `117f98379c46`
 - model: `lightgbm_tuned`, retrained on all history with the tuned settings (D-064)
@@ -17,7 +17,9 @@ Daily unit sales for 1,520 item x store series, 2016-05-23 to 2016-06-19 (28 day
 
 ## How far to trust it
 
-On the locked test window this model scored WRMSSE 0.6869, and conformal intervals of the same kind covered 95.8% (95% interval) and 99.2% (99% interval) of actuals (`reports/final_*.md`). Weakest at item level, where TimesFM 3.0's quantiles were better (D-064). Mean interval width per item-day, in units:
+On the locked test window this model scored WRMSSE 0.6869, and conformal intervals of the same kind covered 95.8% (95% interval) and 99.2% (99% interval) of actuals (`reports/final_*.md`). Weakest at item level, where TimesFM 3.0's quantiles were better (D-064).
+
+Mean interval width per item-day, in units:
 
 - 99%: 10.75
 - 95%: 5.19
