@@ -1,12 +1,14 @@
 # Foundation Model vs Gradient Boosting: Probabilistic Demand Forecasting
 
-> **Central question:** Does a zero-shot time series foundation model (Google TimesFM) actually beat a
-> well-tuned LightGBM global model, on which kinds of series, and how well calibrated are the
-> uncertainty intervals?
+![CI](https://github.com/Kkashyap3002/zero-shot-weight-forecasting/actions/workflows/ci.yml/badge.svg)
 
-Status: 🚧 **Phases 0-10 complete; 11 (pipeline, Docker, drift) and 12 (packaging, docs) to
-go.** Every number below comes from a logged run; the test window was scored once, under a
-plan frozen before any test run (`docs/test_plan.md`).
+> **Question:** does a zero-shot time series foundation model (Google TimesFM) beat a tuned
+> LightGBM global model on retail demand, on which kinds of series, and how well calibrated are
+> the uncertainty intervals?
+
+**Version 1.0.0, complete.** Every number below comes from a logged run. The test window was
+scored once, under a plan frozen before any test run (`docs/test_plan.md`). Design decisions
+and their reasons: `docs/decisions.md` (D-001 to D-068). Production model: `docs/model_card.md`.
 
 ## Results (M5, 1,520-series sample, locked test window 2016-04-25 to 2016-05-22)
 
@@ -27,124 +29,130 @@ zero-shot TimesFM 3.0 is better for item-level probabilistic forecasts.
 | DLinear | 0.7728 | naive | 1.5854 |
 | seasonal mean (best baseline) | 0.8238 | | |
 
-- TimesFM 3.0 beats LightGBM from the item x state level down, and loses from store x
-  department up (total level 0.900 against 0.499). It under-forecasts more (bias -0.119 against
-  -0.062).
+- TimesFM 3.0 beats LightGBM from the item x state level down and loses from store x department
+  up (total level 0.900 against 0.499). It under-forecasts more (bias -0.119 against -0.062).
 - Used as stock levels, TimesFM 3.0's conformalized 97.5% quantiles hold about 13% less excess
   inventory than LightGBM's (\$554k against \$636k over the sample and window) at the same
   stockout rate (2.5% against 2.4%); at 99.5%, about 23% less (\$1.16M against \$1.50M).
+- Conformal intervals hit their nominal coverage on test: 95.8% for the 95% interval and 99.2%
+  for the 99% interval (tuned LightGBM).
 - Hyperparameter tuning gained 0.012 WRMSSE on validation and nothing on test (0.6869 against
   0.6870).
-- Covariates (SNAP, events, price) made TimesFM 3.0 worse on validation (0.9073 against 0.8940),
-  and an equal-weight LightGBM + TimesFM average failed its pre-declared rule; neither was run
-  on test.
-- Full tables: `reports/final_m5_sample5pct-seed42.md`; reasoning: `docs/decisions.md` (D-064).
+- Tried and reported, not adopted: covariates (SNAP, events, price) made TimesFM 3.0 worse
+  (0.9073 against 0.8940 on validation), and an equal-weight LightGBM + TimesFM average failed
+  its pre-declared rule.
+- The bootstrap interval for WRMSSE is conservative: resampling series breaks part of the error
+  cancellation that LightGBM's aggregate accuracy relies on (D-064).
 
-## Roadmap
+## How it works
 
-| Phase | Scope | Status |
+```mermaid
+flowchart LR
+    subgraph Evaluation
+        A[M5 raw data] --> B[prepare: validated<br/>long table, 5% sample]
+        B --> C[rolling-origin backtest<br/>val_3, val_2, val_1]
+        C --> D[baselines, LightGBM, ridge,<br/>DLinear, TimesFM 2.5 / 3.0]
+        D --> E[scoreboard + conformal<br/>quantiles per model]
+        E --> F[frozen test plan]
+        F --> G[final-run: test window,<br/>scored once]
+        G --> H[final report: bootstrap,<br/>verdicts, business table]
+    end
+    subgraph Production
+        B --> P1[validate] --> P2[train tuned LightGBM<br/>on all history] --> P3[conformal quantiles<br/>from 4 scored windows] --> P4[publish gate<br/>+ forecast card]
+        B --> M[monitor: input-drift PSI<br/>+ performance replay]
+    end
+```
+
+- **No leakage:** every window trains only on days before its origin; conformal offsets come
+  only from earlier windows; the test window was opened once, after the plan was frozen.
+- **One scorer:** every model is scored by the same WRMSSE / WSPL code with dollar weights; the
+  scorer refuses M5 data without prices (a bug found and fixed in Phase 9, D-057).
+- **Production** (`make forecast`): four cached stages; a stage reruns only if its parameters,
+  inputs or the commit change; nothing is published unless it passes the sanity gate.
+
+## Where every number comes from
+
+| Claim | Command | Report |
 |---|---|---|
-| 0 | Repo, pinned env, lint/test, CI, MLflow tracking | ✅ |
-| 1 | Problem framing, M5 + debug dataset download | ✅ |
-| 2 | Wide→long, validation, intermittency stats | ✅ |
-| 3 | EDA → modelling decisions | ✅ (5% sample) |
-| 4 | Rolling-origin backtest + metrics (before any model) | ✅ |
-| 5 | Baselines: naive, seasonal naive/mean, MA, SES, Croston-SBA, TSB, empirical quantiles (ETS/Theta/yearly still open) | ✅ |
-| 6 | LightGBM global model: 6a untuned (direct, Tweedie), 6b Optuna tuning + error by forecast week | ✅ |
-| 7 | 7a closed-form linear model (DLinear's best case under squared error), 7b DLinear in PyTorch | ✅ |
-| 8 | TimesFM 2.5 and 3.0 zero-shot: 8a CPU probe, 8b backtest, 8c 3.0 with covariates | ✅ |
-| 9 | Conformal quantiles for every model (split conformal + CQR, scaled and grouped by horizon) | ✅ |
-| 10 | Comparison, significance tests, ablations, business translation | ✅ |
-| 11 | Orchestration, Docker, drift monitoring: 11a forecast ✅, 11b monitoring ✅, 11c Docker (code ready) | 🔶 |
-| 12 | Tests, docs, reproducibility check | |
+| Test WRMSSE, verdicts, bootstrap, business table | `make final-run` (once), `make final` | `reports/final_m5_sample5pct-seed42.md` |
+| Validation scores of every model | `make scoreboard` | `reports/scoreboard_m5_sample5pct-seed42.md` |
+| Conformal settings and validation WSPL | `make conformal` | `reports/conformal_m5_sample5pct-seed42.md` |
+| Error by forecast week | `make horizon` | `reports/horizon_m5_sample5pct-seed42.md` |
+| Ensemble check | `make ensemble` | `reports/ensemble_m5_sample5pct-seed42.md` |
+| Production forecast | `make forecast` | `reports/forecast_m5_sample5pct-seed42.md` |
+| Drift monitoring | `make monitor` | `reports/monitor_m5_sample5pct-seed42.md` |
+| Which windows, which days | `make backtest-plan` | `docs/test_plan.md` |
+
+Every run is also logged to MLflow with its commit, config hash and dataset version.
+
+## Reproducibility
+
+- **Environment:** exact versions in `uv.lock`; CI installs with `uv sync --locked`. The Docker
+  image is built from the same lockfile.
+- **Verified:** the production forecast trained locally and inside the Docker image is
+  bit-for-bit identical (42,560 values, maximum difference 0.0), and the full test suite (282
+  tests at that commit) passes in both (D-067).
+- **Provenance:** every result records its git commit, config hash and dataset version; the test
+  run also records the SHA-256 of the frozen plan.
+- **Tests:** about 73% line and branch coverage at v1.0.0; CI fails below 70%, and a test checks
+  that the headline numbers in this README match `reports/final_*.json`. The statistical
+  core is near fully covered (metrics 100%, drift 99%, bootstrap 98%, conformal 95%); most
+  uncovered lines are command-line wiring that needs the real data.
 
 ## Quickstart
 
-Requires [uv](https://docs.astral.sh/uv/getting-started/installation/) and `make`.
-On Windows, use **WSL2** (recommended) or Git Bash with `make` installed.
-LightGBM needs the OpenMP runtime: on Ubuntu/WSL run `apt-get install -y libgomp1` once.
+Requires [uv](https://docs.astral.sh/uv/getting-started/installation/) and `make`. On Windows,
+use WSL2. LightGBM needs the OpenMP runtime: on Ubuntu/WSL run `apt-get install -y libgomp1`.
 
 ```bash
 uv python install 3.11       # uv reads .python-version
-make lock                    # first time only: resolve exact versions -> uv.lock (commit it)
-make setup                   # create .venv from uv.lock + install pre-commit hooks
-make check                   # ruff lint + format check + pytest (same as CI)
-make mlflow-check            # log a smoke run to the local MLflow store
-make mlflow-ui               # browse runs at http://127.0.0.1:5000
+make setup                   # .venv from uv.lock + pre-commit hooks
+make check                   # ruff + pytest, as in CI
 ```
 
-Data (Phase 1): follow **`data/README.md`** (Kaggle token setup for WSL2), then `make data`, `make data-card`.
+Data: follow `data/README.md` (Kaggle account and token, kept out of the repository), then
+`make data` and `make prepare`. The data is not redistributed here.
 
-Prepare and explore (Phases 2-3):
+Reproduce the results (each stage logs to MLflow; `make help` lists everything):
 
 ```bash
-make prepare              # validated Parquet for M5 (5% subset) + electricity -> data/processed/
-make eda                  # reports/eda_m5_<subset>.md + figures
-make prepare SUBSET=full  # all 30,490 M5 series, when you're ready
+make baselines lightgbm tune linear dlinear   # validation backtests (minutes to an hour)
+make timesfm MODEL=3.0 && make timesfm MODEL=2.5   # zero-shot TimesFM on CPU (hours, resumable)
+make scoreboard conformal ensemble            # validation comparison, seconds
+make final-run                                # the test window, once (needs a frozen plan, clean tree)
+make final                                    # verdicts and business table (about 5 minutes)
+make forecast monitor                         # production forecast and drift monitoring
+make docker-build docker-test docker-forecast # the same inside Docker (see docker/README.md)
 ```
 
-Backtest models on the validation windows (Phases 5-9, results logged to MLflow):
+## Limitations and future work
 
-```bash
-make backtest-plan       # show the windows
-make baselines           # 8 baselines
-make lightgbm            # global LightGBM, untuned
-make horizon             # error by forecast week, from the saved forecasts
-make tune                # Optuna search (resumable), then the tuned run
-make linear              # closed-form linear model: grid on val_3+val_2, then all windows
-make dlinear             # DLinear trained with Adam (PyTorch CPU build)
-make probe-timesfm       # load TimesFM 2.5 / 3.0 on CPU and time 24 series (downloads weights)
-make timesfm MODEL=3.0   # TimesFM zero-shot backtest (MODEL=3.0 or 2.5; hours on CPU, resumable)
-make probe-timesfm-cov   # does TimesFM 3.0 use the covariates? 4 variants on 24 series
-make timesfm-cov         # TimesFM 3.0 with SNAP, event and price covariates (M5)
-make scoreboard          # rescore every saved forecast with the same scales and weights
-make conformal           # conformal quantiles, WSPL and interval coverage for every model
-make ensemble            # the pre-declared LightGBM + TimesFM average, checked on validation
-make final-run           # score every frozen model ONCE on the locked test window (guarded)
-make final               # final comparison: bootstrap, conformal on test, business table
-make forecast            # production forecast: next 28 days with conformal quantiles
-make monitor             # drift monitoring: input-drift PSI + replay of the scored windows
-make docker-build        # the pipeline image (see docker/README.md); docker-forecast, docker-test
-```
-
-`make help` lists every target. Pipeline stage targets that aren't built yet (`features`, `train`, `evaluate`, `report`) exit
-with an error until their phase is built.
-
-<details><summary>Without uv (plain pip)</summary>
-
-```bash
-python3.11 -m venv .venv && source .venv/bin/activate
-pip install -e . && pip install "ruff==0.16.9" pytest pytest-cov pre-commit
-make check RUN=
-```
-This works, but it isn't locked. Use uv for reproducible runs.
-</details>
-
-## Reproducibility conventions
-
-- **Environment:** `pyproject.toml` declares accepted version ranges; `uv.lock` pins exact versions.
-  CI installs with `uv sync --locked`, so it fails if the lockfile is stale.
-- **Config-driven:** every stage reads YAML from `configs/`. Configs are validated with pydantic
-  (unknown keys are errors) and hashed.
-- **Provenance:** every MLflow run is tagged with `git_commit`, `git_dirty`, `config_hash` and
-  `dataset_version`, and stores its full config as an artifact.
-- **Seeds:** one `seed` in `configs/base.yaml`; code takes explicit `numpy.random.Generator`s.
-- **Tracking backend:** local SQLite (`mlflow.db`) with artifacts in `mlartifacts/`.
+- One spring test window, a 5% sample (1,520 of 30,490 series), one seed.
+- WSPL is scored at item x store only; quantiles for aggregated levels would need their own
+  forecasts.
+- Recent demand is about 16% above the same weeks a year earlier (monitoring, D-066); the model
+  coped on test, but growth is a reason to keep watching coverage.
+- Not done, and deliberately not added after the test window was spent (D-068): ETS/Theta and a
+  yearly-seasonal baseline; a level-aware LightGBM + TimesFM combination; all 30,490 series; a
+  fair check on the competition's later 28 days (Kaggle late submission or the organisers'
+  released actuals, under a plan frozen first).
 
 ## Repository layout
 
 ```
-configs/            YAML configs: base, data, features, models, backtest, conformal
-data/               raw/ interim/ processed/  (git-ignored; see data/README.md)
-docs/decisions.md   running log of design decisions and why
-notebooks/          EDA only
-src/forecast_lab/   data, features, validation, models, uncertainty, pipeline, monitoring
+configs/            YAML configs (validated with pydantic, hashed into every run)
+data/               raw/ interim/ processed/ outputs/  (git-ignored; see data/README.md)
+docs/               decisions.md (D-001...), test_plan.md (frozen), model_card.md
+docker/             how the image is built and run (Dockerfile at the root)
+reports/            every results table, the forecast card, monitoring
+src/forecast_lab/   data, features, models, evaluation, uncertainty, monitoring, pipeline
 tests/              pytest suite
-docker/             pipeline image (Phase 11)
-reports/            figures, results tables, analysis write-up
 ```
 
-## License
+## Licenses
 
-Code: MIT. Dataset and model-weight licenses will be recorded in `data/README.md` and
-`docs/decisions.md` as each one is added.
+- **Code:** MIT.
+- **M5 data:** Walmart data from the M5 competition, used for this study and not redistributed;
+  the exact terms of use are still to be confirmed (D-011).
+- **Model weights:** TimesFM 2.5 is Apache-2.0; TimesFM 3.0's weights are for non-commercial use
+  (benchmarking allowed), which is one reason it is not the production model (D-065).

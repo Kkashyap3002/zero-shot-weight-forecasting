@@ -106,3 +106,4 @@ branch = true
 
 [tool.coverage.report]
 skip_empty = true
+fail_under = 70  # measured 73% at v1.0.0 (D-068); a floor against silent drops, not a target

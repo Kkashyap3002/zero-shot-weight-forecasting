@@ -30,4 +30,4 @@ jobs:
           uv run ruff format --check .
 
       - name: Test with coverage
-        run: uv run pytest --cov --cov-report=term-missing:skip-covered
+        run: uv run pytest --cov --cov-report=term-missing:skip-covered --cov-fail-under=70

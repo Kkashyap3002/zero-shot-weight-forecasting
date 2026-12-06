@@ -42,8 +42,8 @@ format:  ## Auto-fix lint issues and format code
 test:  ## Run the test suite
 	$(RUN) pytest
 
-cov:  ## Tests with coverage report
-	$(RUN) pytest --cov --cov-report=term-missing
+cov:  ## Tests with coverage report (fails below 70%, as in CI; measured 73% at v1.0.0)
+	$(RUN) pytest --cov --cov-report=term-missing:skip-covered --cov-fail-under=70
 
 check: lint test  ## Lint + tests (same as CI)
 

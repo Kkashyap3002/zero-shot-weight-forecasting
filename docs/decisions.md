@@ -769,3 +769,10 @@ windows; thresholds fixed before the first run.**
   unnoticed; it is a signal of untested code, not a target.
 - **Version** 1.0.0 in `pyproject.toml` and `forecast_lab.__version__` (a test keeps them equal),
   `CHANGELOG.md`, and a git tag `v1.0.0` as the fixed snapshot the write-up points to.
+- **Addendum (12b):** measured coverage at v1.0.0 is 73% (lines and branches, 282 tests); the
+  floor is 70% in CI, `make cov` and `pyproject.toml`. The core is near fully covered (metrics
+  100%, drift 99%, bootstrap 98%, conformal 95%, orchestrator 96%); most uncovered lines are
+  command-line `main()` functions and one-off TimesFM probes that need the real data. The README
+  is rewritten for three readers (results, how it works, where every number comes from), with a
+  model card (`docs/model_card.md`); `tests/test_docs.py` fails if their headline numbers stop
+  matching `reports/final_*.json`.
