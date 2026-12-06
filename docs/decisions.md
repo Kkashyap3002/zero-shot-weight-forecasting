@@ -693,3 +693,27 @@ in-project stage runner.**
 - **Why not Airflow or Prefect:** they add scheduling, retries and a UI but need a server or a
   heavy dependency; each stage here is a function with explicit inputs and outputs, so moving
   to one of them is mostly wrapping.
+
+**D-066: Drift monitoring: input-drift PSI on 28-day blocks, and a labelled replay of the scored
+windows; thresholds fixed before the first run.**
+`make monitor` (`pipeline/monitor.py`, `monitoring/drift.py`).
+- **Input drift** (known at once): per series, mean demand, share of zero days and price change
+  over the 28 days before an origin, compared with the same statistics over the 13 blocks (one
+  year) before, using PSI with the reference's deciles as bins. Block against block keeps like
+  with like; a one-year mean varies less than a 28-day mean and would raise alarms on ordinary
+  noise. Also counted: series that sold before but not at all in the latest block, and series
+  that started inside it.
+- **Performance** (known when actuals arrive): there are none after the last day of data, so the
+  report **replays** val_3, val_2, val_1 and test as if they arrived one after another. Each
+  window's quantiles are calibrated only on earlier windows and its accuracy is compared only
+  with earlier windows; a test checks that changing a later window's actuals leaves earlier rows
+  unchanged. val_3 has nothing earlier, so its accuracy and coverage alerts are `n/a`.
+- **Thresholds** (`configs/models.yaml`, `monitoring`), set by judgement before the first run,
+  not fitted to any result: PSI warn 0.10, alert 0.25 (the usual rule of thumb); WRMSSE alert
+  above 1.10x the worst earlier window; |bias| alert above 10% of mean demand (tuned LightGBM
+  was about 5% on test); coverage alert below 0.92 (95% interval) or 0.97 (99% interval), which
+  leaves room for noise between windows.
+- The latest block (the input of the production forecast) gets input drift only; its
+  performance reads "awaiting actuals".
+- The forecast card now reads the test-window accuracy and coverage from the final report
+  instead of having them typed in.

@@ -88,6 +88,7 @@ class Inputs:
     conf: ConformalConfig
     entry: dict[str, Any]  # the Phase 9 conformal combination
     residual_files: dict[str, Path]  # window name -> saved forecast of the scored window
+    trust: dict[str, float] | None = None  # test-window results from the final report
 
     @property
     def origin(self) -> pd.Timestamp:
@@ -282,10 +283,9 @@ def forecast_card(
         "",
         "## How far to trust it",
         "",
-        "On the locked test window this model scored WRMSSE 0.6869, and conformal intervals of "
-        "the same kind covered 95.8% (95% interval) and 99.2% (99% interval) of actuals "
-        "(`reports/final_*.md`). Weakest at item level, where TimesFM 3.0's quantiles were "
-        "better (D-064). Mean interval width per item-day, in units:",
+        *trust_lines(inp),
+        "",
+        "Mean interval width per item-day, in units:",
         "",
         *(f"- {k}: {v:.2f}" for k, v in widths.items()),
         "",
@@ -297,6 +297,35 @@ def forecast_card(
         "",
     ]
     return "\n".join(lines)
+
+
+def trust_lines(inp: Inputs) -> list[str]:
+    """What the final report says about this model on the test window (or that it is missing)."""
+    t = inp.trust
+    if not t:
+        return ["No final report found (`make final`): test-window accuracy unknown."]
+    return [
+        f"On the locked test window this model scored WRMSSE {t['wrmsse']:.4f}, and conformal "
+        f"intervals of the same kind covered {t['coverage_95']:.1%} (95% interval) and "
+        f"{t['coverage_99']:.1%} (99% interval) of actuals (`reports/final_*.md`). Weakest at "
+        "item level, where TimesFM 3.0's quantiles were better (D-064)."
+    ]
+
+
+def load_trust(path: Path, prod: ProductionConfig) -> dict[str, float] | None:
+    """Test WRMSSE and conformal coverage of the production model from ``final_*.json``."""
+    if not path.is_file():
+        return None
+    final = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        conformal = final["conformal"][prod.conformal_entry]
+        return {
+            "wrmsse": float(final["test"][prod.model]["wrmsse"]),
+            "coverage_95": float(conformal["coverage_95"]),
+            "coverage_99": float(conformal["coverage_99"]),
+        }
+    except KeyError:
+        return None
 
 
 # ---------------------------------------------------------------- wiring
@@ -349,7 +378,11 @@ def build_pipeline(
                 "publish",
                 run_publish(inp, provenance),
                 deps=("validate", "train", "calibrate"),
-                params={"bounds": list(inp.prod.total_ratio_bounds), "provenance": provenance},
+                params={
+                    "bounds": list(inp.prod.total_ratio_bounds),
+                    "provenance": provenance,
+                    "trust": inp.trust,
+                },
             ),
         ],
         root,
@@ -440,6 +473,7 @@ def main(argv: list[str] | None = None) -> None:
             Path(args.forecasts_dir) / dataset / tag,
             Path(args.test_forecasts_dir) / dataset / tag,
         ),
+        trust=load_trust(reports / f"final_{dataset}_{tag}.json", prod),
     )
     commit = None if is_git_dirty() else get_git_commit()
     if commit is None:

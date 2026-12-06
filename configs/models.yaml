@@ -110,3 +110,14 @@ models:
     cache_dir: data/interim/pipeline
     output_dir: data/outputs
 
+  # Phase 11b: drift monitoring thresholds (D-066), fixed before the first monitoring run.
+  monitoring:
+    psi_bins: 10
+    psi_warn: 0.10          # PSI rule of thumb: < 0.1 stable, 0.1-0.25 moderate, > 0.25 large
+    psi_alert: 0.25
+    reference_blocks: 13    # compare the latest 28 days with the 13 blocks (1 year) before
+    wrmsse_tolerance: 0.10  # alert if WRMSSE > 1.10 x the worst earlier window
+    bias_share_alert: 0.10  # alert if |bias| > 10% of mean demand
+    coverage95_min: 0.92    # alert if the 95% interval covers less than 92%
+    coverage99_min: 0.97
+

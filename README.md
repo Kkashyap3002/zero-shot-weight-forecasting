@@ -55,7 +55,7 @@ zero-shot TimesFM 3.0 is better for item-level probabilistic forecasts.
 | 8 | TimesFM 2.5 and 3.0 zero-shot: 8a CPU probe, 8b backtest, 8c 3.0 with covariates | ✅ |
 | 9 | Conformal quantiles for every model (split conformal + CQR, scaled and grouped by horizon) | ✅ |
 | 10 | Comparison, significance tests, ablations, business translation | ✅ |
-| 11 | Orchestration, Docker, drift monitoring: 11a production forecast (code ready) | 🔶 |
+| 11 | Orchestration, Docker, drift monitoring: 11a production forecast ✅, 11b drift monitoring (code ready) | 🔶 |
 | 12 | Tests, docs, reproducibility check | |
 
 ## Quickstart
@@ -103,6 +103,7 @@ make ensemble            # the pre-declared LightGBM + TimesFM average, checked 
 make final-run           # score every frozen model ONCE on the locked test window (guarded)
 make final               # final comparison: bootstrap, conformal on test, business table
 make forecast            # production forecast: next 28 days with conformal quantiles
+make monitor             # drift monitoring: input-drift PSI + replay of the scored windows
 ```
 
 `make help` lists every target. Pipeline stage targets that aren't built yet (`features`, `train`, `evaluate`, `report`) exit

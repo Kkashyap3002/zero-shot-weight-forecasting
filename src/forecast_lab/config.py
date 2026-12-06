@@ -498,6 +498,29 @@ class ProductionConfig(_StrictModel):
         return self
 
 
+class MonitoringConfig(_StrictModel):
+    """Drift monitoring thresholds (Phase 11b, D-066). Set before any monitoring run.
+
+    Input drift: PSI of per-series 28-day statistics against the same statistics over the
+    previous ``reference_blocks`` blocks. Performance: each window against the windows before it.
+    """
+
+    psi_bins: int = Field(default=10, ge=3)
+    psi_warn: float = Field(default=0.10, gt=0)  # common rule of thumb, not a statistical test
+    psi_alert: float = Field(default=0.25, gt=0)
+    reference_blocks: int = Field(default=13, ge=2)  # 13 x 28 days = one year
+    wrmsse_tolerance: float = Field(default=0.10, gt=0)  # alert above (1 + tol) x worst earlier
+    bias_share_alert: float = Field(default=0.10, gt=0)  # |bias| / mean demand
+    coverage95_min: float = Field(default=0.92, gt=0, lt=0.95)
+    coverage99_min: float = Field(default=0.97, gt=0, lt=0.99)
+
+    @model_validator(mode="after")
+    def _check(self) -> MonitoringConfig:
+        if self.psi_warn >= self.psi_alert:
+            raise ValueError("psi_warn must be below psi_alert")
+        return self
+
+
 class ModelsConfig(_StrictModel):
     """The ``models:`` section of ``configs/models.yaml``. Later phases add their models."""
 
@@ -510,6 +533,7 @@ class ModelsConfig(_StrictModel):
     conformal: ConformalConfig = ConformalConfig()
     ensemble: EnsembleConfig = EnsembleConfig()
     production: ProductionConfig = ProductionConfig()
+    monitoring: MonitoringConfig = MonitoringConfig()
 
 
 def load_models_config(path: str | Path = "configs/models.yaml") -> ModelsConfig:
