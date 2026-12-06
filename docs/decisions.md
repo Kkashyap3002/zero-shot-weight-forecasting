@@ -661,3 +661,35 @@ the frozen plan (SHA-256 a3c94cbf...).
 - **Future work, not pre-registered:** a level-aware combination (TimesFM at item level,
   LightGBM for aggregates, reconciled), bias correction from pre-origin data, the full 30,490
   series.
+
+## Phase 11: pipeline, Docker, monitoring (2026-12-06)
+
+**D-065: The production forecast is tuned LightGBM with conformal quantiles, run by a small
+in-project stage runner.**
+`make forecast` forecasts the 28 days after the last day of data (2016-05-23 to 2016-06-19).
+- **Model:** `lightgbm_tuned`, retrained on all history with its frozen settings; nothing is
+  re-tuned. TimesFM 3.0 had the better item-level quantiles (D-064) but is not the production
+  model: its weights are licensed for non-commercial use, it needs about 25 minutes and a model
+  download per run against about a minute for LightGBM, and mixing LightGBM points with TimesFM
+  quantiles could put a point forecast outside its own interval. Its item-level gain stays
+  documented as the upgrade path.
+- **Quantiles:** the Phase 9 combination of `lightgbm_tuned / point` (square-root scale, per-day
+  offsets), calibrated on the residuals of all four scored windows (val_3, val_2, val_1, test).
+  The evaluation is finished, so the test window can now serve as calibration data; it can no
+  longer serve as an unseen check.
+- **Stages** (`pipeline/orchestrator.py`): validate (Phase 2 rules, calendar covers the horizon),
+  train, calibrate, publish. A stage's key hashes its parameters, its upstream keys and the git
+  commit; a finished stage with the same key is reused, so changing only the conformal setting
+  recalibrates without retraining. With uncommitted changes nothing is reused. Stages write into
+  a temporary folder renamed into place only when finished, so a crash never leaves a result
+  that looks complete.
+- **Publish gate:** one row per series and day, finite, non-negative, quantiles in order, and a
+  forecast total within 0.5x to 2x of the last 28 days' actual total. The bound is a wide guard
+  against broken inputs (a unit or join error), set by judgement, not tuned on any result.
+- **Outputs:** `data/outputs/forecast_<dataset>_<tag>_<start>.parquet` (not committed, like all
+  data) and `reports/forecast_<dataset>_<tag>.md`, a forecast card with provenance (commit,
+  dataset version, config hash), the checks passed, test-window accuracy and coverage of this
+  kind of model, and point totals per store and week. Quantiles are not summed across series.
+- **Why not Airflow or Prefect:** they add scheduling, retries and a UI but need a server or a
+  heavy dependency; each stage here is a function with explicit inputs and outputs, so moving
+  to one of them is mostly wrapping.

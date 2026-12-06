@@ -472,6 +472,32 @@ class EnsembleConfig(_StrictModel):
         return self
 
 
+class ProductionConfig(_StrictModel):
+    """The production forecast (Phase 11, D-065): which model, how it is calibrated, checks.
+
+    Nothing here is tuned: the model and its conformal combination are the ones the frozen
+    evaluation chose (D-064), and production only retrains on all history.
+    """
+
+    model: Literal["lightgbm_tuned"] = "lightgbm_tuned"
+    conformal_entry: str = "lightgbm_tuned / point"  # key in the Phase 9 report's "chosen"
+    # residuals of every scored window calibrate the quantiles (more data, steadier tails)
+    calibration_windows: tuple[str, ...] = ("val_3", "val_2", "val_1", "test")
+    # sanity bound: forecast total over the horizon / actual total over the last horizon days
+    total_ratio_bounds: tuple[float, float] = (0.5, 2.0)
+    cache_dir: str = "data/interim/pipeline"
+    output_dir: str = "data/outputs"
+
+    @model_validator(mode="after")
+    def _check(self) -> ProductionConfig:
+        lo, hi = self.total_ratio_bounds
+        if not 0 < lo < 1 < hi:
+            raise ValueError("total_ratio_bounds must satisfy 0 < low < 1 < high")
+        if not self.calibration_windows:
+            raise ValueError("calibration_windows must not be empty")
+        return self
+
+
 class ModelsConfig(_StrictModel):
     """The ``models:`` section of ``configs/models.yaml``. Later phases add their models."""
 
@@ -483,6 +509,7 @@ class ModelsConfig(_StrictModel):
     timesfm: TimesFMConfig = TimesFMConfig()
     conformal: ConformalConfig = ConformalConfig()
     ensemble: EnsembleConfig = EnsembleConfig()
+    production: ProductionConfig = ProductionConfig()
 
 
 def load_models_config(path: str | Path = "configs/models.yaml") -> ModelsConfig:

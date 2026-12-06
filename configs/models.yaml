@@ -99,3 +99,14 @@ models:
     name: ens_lgbm_tfm3
     members: [lightgbm_tuned, timesfm_3p0]   # strongest aggregated + strongest per series
     reference: lightgbm_tuned
+
+  # Phase 11: the production forecast (D-065). The model and its conformal combination come
+  # from the frozen evaluation (D-064); production retrains on all history and changes nothing.
+  production:
+    model: lightgbm_tuned
+    conformal_entry: "lightgbm_tuned / point"     # from reports/conformal_<dataset>_<tag>.json
+    calibration_windows: [val_3, val_2, val_1, test]
+    total_ratio_bounds: [0.5, 2.0]   # stop if the forecast total is outside 0.5-2x recent sales
+    cache_dir: data/interim/pipeline
+    output_dir: data/outputs
+
